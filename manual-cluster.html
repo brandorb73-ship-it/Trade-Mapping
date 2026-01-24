@@ -3,110 +3,232 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manual Cluster Graph Editor</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"/>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<title>Manual Cluster Builder</title>
+
+<!-- D3 for SVG handling -->
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
 <style>
-body, html { margin:0; padding:0; font-family:'Inter',sans-serif; height:100vh; width:100vw; background:#f8fafc; display:flex; }
-#sidebar { width:240px; background:#0f172a; color:white; display:flex; flex-direction:column; padding:10px; box-sizing:border-box; }
-#main { flex-grow:1; position:relative; overflow:hidden; }
-#canvas { width:100%; height:100%; background:#e2e8f0; position:relative; }
-.icon { width:80px; height:80px; background:white; border:1px solid #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:move; position:absolute; font-size:12px; text-align:center; padding:4px; user-select:none; }
-.arrow { position:absolute; width:2px; background:#1e40af; transform-origin:0 0; }
-.text-box { position:absolute; border:1px dashed #64748b; background:white; padding:4px; min-width:50px; min-height:20px; font-size:12px; }
-button { margin-bottom:5px; padding:6px 10px; border:none; border-radius:4px; background:#38bdf8; color:#0f172a; cursor:pointer; font-weight:600; font-size:12px; }
-#controls { margin-bottom:10px; display:flex; flex-direction:column; }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f8fafc;
+}
+header {
+    background: #0f172a;
+    color: white;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+#canvas-container {
+    width: 100vw;
+    height: calc(100vh - 50px);
+    position: relative;
+    background: #ffffff;
+    overflow: hidden;
+}
+.draggable {
+    cursor: move;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: white;
+    user-select: none;
+    position: absolute;
+}
+.node-company { background: #2563eb; }
+.node-person { background: #10b981; }
+.node-country { background: #f59e0b; }
+.node-manufacturer { background: #8b5cf6; }
+.node-warehouse { background: #ec4899; }
+.node-store { background: #f43f5e; }
+.node-carrier { background: #14b8a6; }
+.node-exporter { background: #6366f1; }
+.node-importer { background: #22d3ee; }
+.node-product { background: #f97316; }
+.node-online { background: #eab308; }
+.node-address { background: #a3a3a3; }
+.node-email { background: #f43f5e; }
+.node-phone { background: #0ea5e9; }
+.node-website { background: #facc15; }
+.node-facebook { background: #3b82f6; }
+.node-notes { background: #6b7280; }
+.arrow {
+    stroke: black;
+    stroke-width: 2;
+    fill: none;
+    marker-end: url(#arrowhead);
+}
+.text-box {
+    position: absolute;
+    background: rgba(255,255,255,0.8);
+    padding: 4px 6px;
+    border: 1px solid #64748b;
+    border-radius: 4px;
+    min-width: 50px;
+}
+#toolbar {
+    display: flex;
+    gap: 10px;
+}
+button {
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+}
+button:hover {
+    opacity: 0.85;
+}
 </style>
 </head>
 <body>
 
-<aside id="sidebar">
-    <h3>Icons</h3>
-    <div id="controls">
-        <button onclick="addIcon('Company')">Company</button>
-        <button onclick="addIcon('Person')">Person</button>
-        <button onclick="addIcon('Country')">Country</button>
-        <button onclick="addIcon('Manufacturer')">Manufacturer</button>
-        <button onclick="addIcon('Warehouse')">Warehouse</button>
-        <button onclick="addIcon('Store')">Store</button>
-        <button onclick="addIcon('Carrier')">Carrier</button>
-        <button onclick="addIcon('Exporter')">Exporter</button>
-        <button onclick="addIcon('Importer')">Importer</button>
-        <button onclick="addIcon('Product')">Product</button>
-        <button onclick="addIcon('Online Listing')">Online Listing</button>
-        <button onclick="addIcon('Address')">Address</button>
-        <button onclick="addIcon('Email')">Email</button>
-        <button onclick="addIcon('Phone')">Phone</button>
-        <button onclick="addIcon('Website')">Website</button>
-        <button onclick="addIcon('Facebook')">Facebook</button>
-        <button onclick="addIcon('Notes')">Notes</button>
-        <button onclick="addTextBox()">Text Box</button>
-        <button onclick="saveCanvas()">Export PNG</button>
+<header>
+    <div>Manual Cluster Builder</div>
+    <div id="toolbar">
+        <select id="node-type">
+            <option value="company">Company</option>
+            <option value="person">Person</option>
+            <option value="country">Country</option>
+            <option value="manufacturer">Manufacturer</option>
+            <option value="warehouse">Warehouse</option>
+            <option value="store">Store</option>
+            <option value="carrier">Carrier</option>
+            <option value="exporter">Exporter</option>
+            <option value="importer">Importer</option>
+            <option value="product">Product</option>
+            <option value="online">Online listing</option>
+            <option value="address">Address</option>
+            <option value="email">Email</option>
+            <option value="phone">Phone</option>
+            <option value="website">Website</option>
+            <option value="facebook">Facebook</option>
+            <option value="notes">Notes</option>
+        </select>
+        <button onclick="addNode()">Add Node</button>
+        <button onclick="addTextBox()">Add Text</button>
+        <button onclick="enableArrow()">Draw Arrow</button>
     </div>
-</aside>
+</header>
 
-<main id="main">
-    <div id="canvas"></div>
-</main>
+<div id="canvas-container"></div>
 
 <script>
-const canvas = document.getElementById('canvas');
-let zIndexCounter = 1;
+const container = d3.select("#canvas-container");
+let nodes = [];
+let arrows = [];
+let drawingArrow = false;
+let arrowStart = null;
 
-// Create draggable icon
-function addIcon(label){
-    const icon = document.createElement('div');
-    icon.className = 'icon';
-    icon.innerText = label;
-    icon.style.top = '50px';
-    icon.style.left = '50px';
-    icon.style.zIndex = zIndexCounter++;
-    makeDraggable(icon);
-    canvas.appendChild(icon);
-}
+// Add arrowhead marker
+const svg = container.append("svg")
+    .attr("width", "100%")
+    .attr("height", "100%")
+    .style("position", "absolute")
+    .style("top", 0)
+    .style("left", 0);
 
-// Create draggable text box
-function addTextBox(){
-    const tb = document.createElement('div');
-    tb.className = 'text-box';
-    tb.contentEditable = true;
-    tb.innerText = 'Enter text';
-    tb.style.top = '60px';
-    tb.style.left = '60px';
-    tb.style.zIndex = zIndexCounter++;
-    makeDraggable(tb);
-    canvas.appendChild(tb);
-}
+svg.append("defs").append("marker")
+    .attr("id", "arrowhead")
+    .attr("viewBox", "0 -5 10 10")
+    .attr("refX", 10)
+    .attr("refY", 0)
+    .attr("markerWidth", 6)
+    .attr("markerHeight", 6)
+    .attr("orient", "auto")
+    .append("path")
+    .attr("d", "M0,-5L10,0L0,5")
+    .attr("fill", "black");
 
-// Drag function
-function makeDraggable(el){
-    let offsetX, offsetY, isDragging=false;
-    el.addEventListener('mousedown', e=>{
-        isDragging=true;
-        offsetX = e.clientX - el.getBoundingClientRect().left;
-        offsetY = e.clientY - el.getBoundingClientRect().top;
-        el.style.zIndex = zIndexCounter++;
+// Drag behavior
+const drag = d3.drag()
+    .on("drag", function(event) {
+        d3.select(this)
+          .style("left", event.x + "px")
+          .style("top", event.y + "px");
+        updateArrows();
     });
-    document.addEventListener('mousemove', e=>{
-        if(isDragging){
-            el.style.left = (e.clientX - offsetX) + 'px';
-            el.style.top = (e.clientY - offsetY) + 'px';
+
+function addNode() {
+    const type = document.getElementById("node-type").value;
+    const node = container.append("div")
+        .attr("class", `draggable node-${type}`)
+        .style("left", "50px")
+        .style("top", "50px")
+        .text(type.charAt(0).toUpperCase() + type.slice(1))
+        .call(drag.node() ? null : drag); // apply drag
+
+    node.on("click", function(event) {
+        if(drawingArrow) {
+            if(!arrowStart) {
+                arrowStart = this;
+            } else {
+                const start = arrowStart;
+                const end = this;
+                drawArrow(start, end);
+                arrowStart = null;
+                drawingArrow = false;
+            }
         }
     });
-    document.addEventListener('mouseup', e=>{ isDragging=false; });
+
+    nodes.push(node);
 }
 
-// Save canvas as PNG
-function saveCanvas(){
-    html2canvas(canvas).then(canvasImg=>{
-        const link = document.createElement('a');
-        link.download = 'manual_cluster.png';
-        link.href = canvasImg.toDataURL();
-        link.click();
+function addTextBox() {
+    const box = container.append("div")
+        .attr("class", "text-box")
+        .attr("contenteditable", "true")
+        .style("left", "60px")
+        .style("top", "60px")
+        .text("Text");
+    box.call(drag);
+}
+
+function enableArrow() {
+    drawingArrow = true;
+    arrowStart = null;
+}
+
+function drawArrow(startElem, endElem) {
+    const startRect = startElem.getBoundingClientRect();
+    const endRect = endElem.getBoundingClientRect();
+    const parentRect = container.node().getBoundingClientRect();
+
+    const x1 = startRect.left + startRect.width/2 - parentRect.left;
+    const y1 = startRect.top + startRect.height/2 - parentRect.top;
+    const x2 = endRect.left + endRect.width/2 - parentRect.left;
+    const y2 = endRect.top + endRect.height/2 - parentRect.top;
+
+    svg.append("line")
+        .attr("class", "arrow")
+        .attr("x1", x1)
+        .attr("y1", y1)
+        .attr("x2", x2)
+        .attr("y2", y2);
+
+    arrows.push({start: startElem, end: endElem});
+}
+
+function updateArrows() {
+    svg.selectAll(".arrow").each(function(d, i) {
+        const arrow = arrows[i];
+        if(!arrow) return;
+        const startRect = arrow.start.getBoundingClientRect();
+        const endRect = arrow.end.getBoundingClientRect();
+        const parentRect = container.node().getBoundingClientRect();
+        d3.select(this)
+          .attr("x1", startRect.left + startRect.width/2 - parentRect.left)
+          .attr("y1", startRect.top + startRect.height/2 - parentRect.top)
+          .attr("x2", endRect.left + endRect.width/2 - parentRect.left)
+          .attr("y2", endRect.top + endRect.height/2 - parentRect.top);
     });
 }
-</script>
 
+</script>
 </body>
 </html>
