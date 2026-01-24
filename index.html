@@ -7,11 +7,11 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <style>
 body { margin:0; font-family: 'Inter', sans-serif; background: #f4f5f7; }
-#toolbar { padding: 10px; background: #fff; border-bottom: 1px solid #ccc; display: flex; gap:10px; align-items:center; }
+#toolbar { padding: 10px; background: #fff; border-bottom: 1px solid #ccc; display: flex; gap:10px; align-items:center; flex-wrap:wrap;}
 .btn { padding:6px 12px; border:none; border-radius:5px; background:#0f172a; color:white; cursor:pointer; font-weight:600; }
-#cluster-svg { width:100vw; height:90vh; background:#f9fafb; }
+#cluster-svg { width:100vw; height:90vh; background:#f9fafb; overflow:hidden; }
 .node-label { font-size:12px; text-anchor:middle; fill:#0f172a; font-weight:600; pointer-events:none; }
-.text-box { font-size:14px; fill:#111; border:1px solid #ccc; padding:2px; cursor:text; }
+.text-box { font-size:14px; fill:#111; cursor:text; }
 </style>
 </head>
 <body>
@@ -20,12 +20,21 @@ body { margin:0; font-family: 'Inter', sans-serif; background: #f4f5f7; }
   <select id="node-type">
     <option value="company">Company</option>
     <option value="person">Person</option>
-    <option value="product">Product</option>
+    <option value="country">Country</option>
+    <option value="manufacturer">Manufacturer</option>
     <option value="warehouse">Warehouse</option>
     <option value="store">Store</option>
+    <option value="carrier">Carrier</option>
     <option value="exporter">Exporter</option>
     <option value="importer">Importer</option>
-    <option value="carrier">Carrier</option>
+    <option value="product">Product</option>
+    <option value="online">Online Listing</option>
+    <option value="address">Address</option>
+    <option value="email">Email</option>
+    <option value="phone">Phone</option>
+    <option value="website">Website</option>
+    <option value="facebook">Facebook</option>
+    <option value="notes">Notes</option>
   </select>
   <button class="btn" id="add-node-btn">Add Node</button>
   <button class="btn" id="draw-arrow-btn">Draw Arrow</button>
@@ -41,24 +50,26 @@ let width = window.innerWidth, height = window.innerHeight*0.9;
 let arrowMode = false, textMode = false;
 let arrowSource = null;
 
-// Free professional icons
+// Colored SVG Icons for each node type
 const ICONS = {
-  company: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/building.svg",
-  person: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/person.svg",
-  product: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/box-seam.svg",
-  warehouse: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/house.svg",
-  store: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/shop.svg",
-  exporter: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/truck.svg",
-  importer: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/arrow-down.svg",
-  carrier: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/briefcase.svg"
+  company: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/building.svg", color:"#1f77b4"},
+  person: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/person.svg", color:"#ff7f0e"},
+  country: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/globe.svg", color:"#2ca02c"},
+  manufacturer: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/gear.svg", color:"#d62728"},
+  warehouse: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/house.svg", color:"#9467bd"},
+  store: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/shop.svg", color:"#8c564b"},
+  carrier: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/truck.svg", color:"#e377c2"},
+  exporter: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/arrow-up.svg", color:"#7f7f7f"},
+  importer: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/arrow-down.svg", color:"#bcbd22"},
+  product: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/box-seam.svg", color:"#17becf"},
+  online: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/cursor.svg", color:"#aec7e8"},
+  address: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/geo-alt.svg", color:"#ffbb78"},
+  email: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/envelope.svg", color:"#98df8a"},
+  phone: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/telephone.svg", color:"#ff9896"},
+  website: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/globe2.svg", color:"#c5b0d5"},
+  facebook: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/facebook.svg", color:"#c49c94"},
+  notes: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/file-text.svg", color:"#f7b6d2"}
 };
-
-// Force simulation
-const simulation = d3.forceSimulation(nodes)
-  .force("charge", d3.forceManyBody().strength(-300))
-  .force("center", d3.forceCenter(width/2, height/2))
-  .force("link", d3.forceLink(links).id(d=>d.id).distance(120))
-  .on("tick", ticked);
 
 // Arrow marker
 svg.append("defs").append("marker")
@@ -88,10 +99,9 @@ function update() {
   // NODES
   const node = nodeGroup.selectAll("g").data(nodes, d=>d.id);
   const nodeEnter = node.enter().append("g")
+    .attr("transform", d=>"translate("+d.x+","+d.y+")")
     .call(d3.drag()
-      .on("start", dragStart)
       .on("drag", dragged)
-      .on("end", dragEnd)
     )
     .on("click", nodeClick);
 
@@ -100,14 +110,15 @@ function update() {
     .attr("height",32)
     .attr("x",-16)
     .attr("y",-16)
-    .attr("href", d=>d.icon);
+    .attr("href", d=>d.icon.url)
+    .attr("fill", d=>d.icon.color);
 
   nodeEnter.append("text")
     .attr("class","node-label")
     .attr("y",24)
     .text(d=>d.type);
 
-  node.merge(nodeEnter);
+  node.merge(nodeEnter)
   node.exit().remove();
 
   // TEXT BOXES
@@ -115,33 +126,21 @@ function update() {
   tbox.join("text")
     .attr("x", d=>d.x)
     .attr("y", d=>d.y)
-    .attr("contenteditable",true)
     .text(d=>d.text)
     .attr("fill","#111")
     .attr("font-size",14)
     .attr("cursor","text");
 }
 
-function ticked() {
-  linkGroup.selectAll("line")
-    .attr("x1", d=>d.source.x)
-    .attr("y1", d=>d.source.y)
-    .attr("x2", d=>d.target.x)
-    .attr("y2", d=>d.target.y);
-
-  nodeGroup.selectAll("g")
-    .attr("transform", d=>"translate("+d.x+","+d.y+")");
-}
-
-function dragStart(event,d) { if(!event.active) simulation.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; }
-function dragged(event,d){ d.fx=event.x; d.fy=event.y; }
-function dragEnd(event,d){ if(!event.active) simulation.alphaTarget(0); d.fx=null; d.fy=null; }
+function dragged(event,d){ d.x=event.x; d.y=event.y; update(); }
 
 function addNode() {
   const type = document.getElementById("node-type").value;
-  const newNode = { id: Date.now(), type, icon: ICONS[type], x:width/2, y:height/2 };
+  const padding = 50;
+  const x = Math.random()*(width-2*padding)+padding;
+  const y = Math.random()*(height-2*padding)+padding;
+  const newNode = { id: Date.now(), type, icon: ICONS[type], x, y };
   nodes.push(newNode);
-  simulation.nodes(nodes);
   update();
 }
 
@@ -165,11 +164,12 @@ function addText(event){
   update();
 }
 
-// Button handlers
+// Buttons
 document.getElementById("add-node-btn").onclick=addNode;
-document.getElementById("draw-arrow-btn").onclick=()=>{arrowMode=true; arrowSource=null;};
+document.getElementById("draw-arrow-btn").onclick=()=>{arrowMode=true; arrowSource=null; svg.on("click", null);};
 document.getElementById("add-text-btn").onclick=()=>{svg.on("click", addText);};
 
+update();
 </script>
 </body>
 </html>
