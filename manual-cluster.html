@@ -1,262 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manual Cluster Editor</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<title>Manual Cluster Graph Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
-    body, html { margin:0; padding:0; height:100%; font-family: 'Inter', sans-serif; background: #f8fafc; }
-    #app { display: flex; height: 100vh; }
-    #sidebar { width: 200px; background: #0f172a; color: white; padding: 10px; display: flex; flex-direction: column; }
-    #sidebar h3 { margin-top:0; }
-    #sidebar button { margin: 4px 0; padding: 6px; border:none; border-radius: 4px; cursor:pointer; }
-    #sidebar button:hover { background: #1e293b; }
-    #canvas-container { flex:1; position: relative; background: #e2e8f0; overflow: hidden; }
-    .node { 
-        position: absolute; 
-        width: 100px; 
-        height: 40px; 
-        background: #38bdf8; 
-        color: white; 
-        border-radius: 6px; 
-        display: flex; 
-        align-items: center; 
-        justify-content: center; 
-        cursor: grab; 
-        user-select: none;
-    }
-    .node.selected { border: 2px dashed red; }
-    svg { position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; }
-    .text-box { position: absolute; min-width: 80px; min-height: 20px; background:white; border:1px solid #64748b; padding: 4px; cursor:text; }
+body, html { margin:0; padding:0; font-family:'Inter',sans-serif; height:100vh; width:100vw; background:#f8fafc; display:flex; }
+#sidebar { width:240px; background:#0f172a; color:white; display:flex; flex-direction:column; padding:10px; box-sizing:border-box; }
+#main { flex-grow:1; position:relative; overflow:hidden; }
+#canvas { width:100%; height:100%; background:#e2e8f0; position:relative; }
+.icon { width:80px; height:80px; background:white; border:1px solid #64748b; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:move; position:absolute; font-size:12px; text-align:center; padding:4px; user-select:none; }
+.arrow { position:absolute; width:2px; background:#1e40af; transform-origin:0 0; }
+.text-box { position:absolute; border:1px dashed #64748b; background:white; padding:4px; min-width:50px; min-height:20px; font-size:12px; }
+button { margin-bottom:5px; padding:6px 10px; border:none; border-radius:4px; background:#38bdf8; color:#0f172a; cursor:pointer; font-weight:600; font-size:12px; }
+#controls { margin-bottom:10px; display:flex; flex-direction:column; }
 </style>
 </head>
 <body>
-<div id="app">
-    <div id="sidebar">
-        <h3>Node Types</h3>
-        <button onclick="addNode('Company')">Company</button>
-        <button onclick="addNode('Person')">Person</button>
-        <button onclick="addNode('Country')">Country</button>
-        <button onclick="addNode('Manufacturer')">Manufacturer</button>
-        <button onclick="addNode('Warehouse')">Warehouse</button>
-        <button onclick="addNode('Store')">Store</button>
-        <button onclick="addNode('Exporter')">Exporter</button>
-        <button onclick="addNode('Importer')">Importer</button>
-        <button onclick="addNode('Product')">Product</button>
-        <button onclick="addNode('Online Listing')">Online Listing</button>
-        <button onclick="addNode('Text')">Text Box</button>
-        <hr style="border-color:#64748b">
-        <button onclick="saveLayout()">Save JSON</button>
-        <button onclick="loadLayout()">Load JSON</button>
-        <button onclick="exportPNG()">Export PNG</button>
+
+<aside id="sidebar">
+    <h3>Icons</h3>
+    <div id="controls">
+        <button onclick="addIcon('Company')">Company</button>
+        <button onclick="addIcon('Person')">Person</button>
+        <button onclick="addIcon('Country')">Country</button>
+        <button onclick="addIcon('Manufacturer')">Manufacturer</button>
+        <button onclick="addIcon('Warehouse')">Warehouse</button>
+        <button onclick="addIcon('Store')">Store</button>
+        <button onclick="addIcon('Carrier')">Carrier</button>
+        <button onclick="addIcon('Exporter')">Exporter</button>
+        <button onclick="addIcon('Importer')">Importer</button>
+        <button onclick="addIcon('Product')">Product</button>
+        <button onclick="addIcon('Online Listing')">Online Listing</button>
+        <button onclick="addIcon('Address')">Address</button>
+        <button onclick="addIcon('Email')">Email</button>
+        <button onclick="addIcon('Phone')">Phone</button>
+        <button onclick="addIcon('Website')">Website</button>
+        <button onclick="addIcon('Facebook')">Facebook</button>
+        <button onclick="addIcon('Notes')">Notes</button>
+        <button onclick="addTextBox()">Text Box</button>
+        <button onclick="saveCanvas()">Export PNG</button>
     </div>
-    <div id="canvas-container">
-        <svg id="connections"></svg>
-    </div>
-</div>
+</aside>
+
+<main id="main">
+    <div id="canvas"></div>
+</main>
 
 <script>
-// ===== GLOBALS =====
-let nodes = [];
-let connections = [];
-let selectedNode = null;
-let isConnecting = false;
-const container = document.getElementById('canvas-container');
-const svg = document.getElementById('connections');
+const canvas = document.getElementById('canvas');
+let zIndexCounter = 1;
 
-// ===== NODE FUNCTIONS =====
-function addNode(type) {
-    if(type === "Text") {
-        const div = document.createElement('div');
-        div.className = 'text-box';
-        div.contentEditable = true;
-        div.style.left = '50px';
-        div.style.top = '50px';
-        container.appendChild(div);
-        makeDraggable(div);
-        nodes.push({type: 'Text', el: div, x:50, y:50});
-    } else {
-        const div = document.createElement('div');
-        div.className = 'node';
-        div.innerText = type;
-        div.style.left = '50px';
-        div.style.top = '50px';
-        container.appendChild(div);
-        makeDraggable(div);
-        div.addEventListener('click', (e)=> {
-            e.stopPropagation();
-            if(isConnecting && selectedNode && selectedNode !== div){
-                connections.push({from:selectedNode, to:div});
-                selectedNode.classList.remove('selected');
-                selectedNode=null;
-                drawConnections();
-                isConnecting=false;
-            } else {
-                selectedNode = div;
-                div.classList.add('selected');
-                isConnecting = true;
-            }
-        });
-        nodes.push({type, el: div, x:50, y:50});
-    }
+// Create draggable icon
+function addIcon(label){
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    icon.innerText = label;
+    icon.style.top = '50px';
+    icon.style.left = '50px';
+    icon.style.zIndex = zIndexCounter++;
+    makeDraggable(icon);
+    canvas.appendChild(icon);
 }
 
-// ===== DRAGGABLE =====
+// Create draggable text box
+function addTextBox(){
+    const tb = document.createElement('div');
+    tb.className = 'text-box';
+    tb.contentEditable = true;
+    tb.innerText = 'Enter text';
+    tb.style.top = '60px';
+    tb.style.left = '60px';
+    tb.style.zIndex = zIndexCounter++;
+    makeDraggable(tb);
+    canvas.appendChild(tb);
+}
+
+// Drag function
 function makeDraggable(el){
-    let offsetX, offsetY;
-    el.onmousedown = function(e){
-        e.preventDefault();
-        offsetX = e.clientX - el.offsetLeft;
-        offsetY = e.clientY - el.offsetTop;
-        document.onmousemove = dragMove;
-        document.onmouseup = dragEnd;
-    }
-    function dragMove(e){
-        el.style.left = (e.clientX - offsetX) + 'px';
-        el.style.top = (e.clientY - offsetY) + 'px';
-        updateNodePosition(el);
-        drawConnections();
-    }
-    function dragEnd(){ document.onmousemove = null; document.onmouseup = null; }
-}
-function updateNodePosition(el){
-    const node = nodes.find(n=>n.el===el);
-    if(node){ node.x = parseFloat(el.style.left); node.y = parseFloat(el.style.top); }
-}
-
-// ===== CONNECTIONS =====
-function drawConnections(){
-    svg.innerHTML = '';
-    connections.forEach(conn=>{
-        const fromRect = conn.from.getBoundingClientRect();
-        const toRect = conn.to.getBoundingClientRect();
-        const cRect = container.getBoundingClientRect();
-        const x1 = fromRect.left + fromRect.width/2 - cRect.left;
-        const y1 = fromRect.top + fromRect.height/2 - cRect.top;
-        const x2 = toRect.left + toRect.width/2 - cRect.left;
-        const y2 = toRect.top + toRect.height/2 - cRect.top;
-        const line = document.createElementNS('http://www.w3.org/2000/svg','line');
-        line.setAttribute('x1', x1);
-        line.setAttribute('y1', y1);
-        line.setAttribute('x2', x2);
-        line.setAttribute('y2', y2);
-        line.setAttribute('stroke','#0f172a');
-        line.setAttribute('stroke-width','2');
-        line.setAttribute('marker-end','url(#arrow)');
-        svg.appendChild(line);
+    let offsetX, offsetY, isDragging=false;
+    el.addEventListener('mousedown', e=>{
+        isDragging=true;
+        offsetX = e.clientX - el.getBoundingClientRect().left;
+        offsetY = e.clientY - el.getBoundingClientRect().top;
+        el.style.zIndex = zIndexCounter++;
     });
-    drawArrowMarker();
-}
-function drawArrowMarker(){
-    if(svg.querySelector('marker')) return;
-    const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
-    marker.setAttribute('id','arrow');
-    marker.setAttribute('markerWidth','10');
-    marker.setAttribute('markerHeight','10');
-    marker.setAttribute('refX','10');
-    marker.setAttribute('refY','3');
-    marker.setAttribute('orient','auto');
-    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
-    path.setAttribute('d','M0,0 L0,6 L9,3 z');
-    path.setAttribute('fill','#0f172a');
-    marker.appendChild(path);
-    const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
-    defs.appendChild(marker);
-    svg.appendChild(defs);
-}
-
-// ===== SAVE & LOAD =====
-function saveLayout(){
-    const layout = {
-        nodes: nodes.map(n=>{
-            return {type:n.type, x:n.x, y:n.y, text:n.el?.innerText||''}
-        }),
-        connections: connections.map(c=>{
-            return {from:nodes.findIndex(n=>n.el===c.from), to:nodes.findIndex(n=>n.el===c.to)}
-        })
-    };
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(layout));
-    const dlAnchor = document.createElement('a');
-    dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download","cluster-layout.json");
-    dlAnchor.click();
-}
-
-// ===== LOAD JSON =====
-function loadLayout(){
-    const input = document.createElement('input');
-    input.type='file';
-    input.accept='application/json';
-    input.onchange = e => {
-        const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.onload = () => {
-            const layout = JSON.parse(reader.result);
-            nodes.forEach(n=> container.removeChild(n.el));
-            nodes=[]; connections=[];
-            layout.nodes.forEach(n=>{
-                if(n.type==='Text'){
-                    const div = document.createElement('div');
-                    div.className='text-box';
-                    div.contentEditable=true;
-                    div.style.left = n.x + 'px';
-                    div.style.top = n.y + 'px';
-                    div.innerText = n.text;
-                    container.appendChild(div);
-                    makeDraggable(div);
-                    nodes.push({type:'Text', el: div, x:n.x, y:n.y});
-                } else {
-                    const div = document.createElement('div');
-                    div.className='node';
-                    div.innerText = n.type;
-                    div.style.left = n.x + 'px';
-                    div.style.top = n.y + 'px';
-                    container.appendChild(div);
-                    makeDraggable(div);
-                    div.addEventListener('click', (e)=> {
-                        e.stopPropagation();
-                        if(isConnecting && selectedNode && selectedNode !== div){
-                            connections.push({from:selectedNode, to:div});
-                            selectedNode.classList.remove('selected');
-                            selectedNode=null;
-                            drawConnections();
-                            isConnecting=false;
-                        } else {
-                            selectedNode = div;
-                            div.classList.add('selected');
-                            isConnecting = true;
-                        }
-                    });
-                    nodes.push({type: n.type, el: div, x:n.x, y:n.y});
-                }
-            });
-            layout.connections.forEach(c=>{
-                connections.push({from:nodes[c.from].el, to:nodes[c.to].el});
-            });
-            drawConnections();
+    document.addEventListener('mousemove', e=>{
+        if(isDragging){
+            el.style.left = (e.clientX - offsetX) + 'px';
+            el.style.top = (e.clientY - offsetY) + 'px';
         }
-        reader.readAsText(file);
-    }
-    input.click();
+    });
+    document.addEventListener('mouseup', e=>{ isDragging=false; });
 }
 
-// ===== EXPORT PNG =====
-function exportPNG(){
-    html2canvas(container).then(canvas=>{
+// Save canvas as PNG
+function saveCanvas(){
+    html2canvas(canvas).then(canvasImg=>{
         const link = document.createElement('a');
-        link.download = 'cluster.png';
-        link.href = canvas.toDataURL();
+        link.download = 'manual_cluster.png';
+        link.href = canvasImg.toDataURL();
         link.click();
     });
 }
-
-// ===== INCLUDE html2canvas =====
-const script = document.createElement('script');
-script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-document.body.appendChild(script);
-
 </script>
+
 </body>
 </html>
