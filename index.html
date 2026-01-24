@@ -3,232 +3,153 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manual Cluster Builder</title>
-
-<!-- D3 for SVG handling -->
+<title>Manual Cluster Builder with Icons</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://d3js.org/d3.v7.min.js"></script>
-
 <style>
-body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background: #f8fafc;
-}
-header {
-    background: #0f172a;
-    color: white;
-    padding: 10px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-#canvas-container {
-    width: 100vw;
-    height: calc(100vh - 50px);
-    position: relative;
-    background: #ffffff;
-    overflow: hidden;
-}
-.draggable {
-    cursor: move;
-    font-size: 12px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    color: white;
-    user-select: none;
-    position: absolute;
-}
-.node-company { background: #2563eb; }
-.node-person { background: #10b981; }
-.node-country { background: #f59e0b; }
-.node-manufacturer { background: #8b5cf6; }
-.node-warehouse { background: #ec4899; }
-.node-store { background: #f43f5e; }
-.node-carrier { background: #14b8a6; }
-.node-exporter { background: #6366f1; }
-.node-importer { background: #22d3ee; }
-.node-product { background: #f97316; }
-.node-online { background: #eab308; }
-.node-address { background: #a3a3a3; }
-.node-email { background: #f43f5e; }
-.node-phone { background: #0ea5e9; }
-.node-website { background: #facc15; }
-.node-facebook { background: #3b82f6; }
-.node-notes { background: #6b7280; }
-.arrow {
-    stroke: black;
-    stroke-width: 2;
-    fill: none;
-    marker-end: url(#arrowhead);
-}
-.text-box {
-    position: absolute;
-    background: rgba(255,255,255,0.8);
-    padding: 4px 6px;
-    border: 1px solid #64748b;
-    border-radius: 4px;
-    min-width: 50px;
-}
-#toolbar {
-    display: flex;
-    gap: 10px;
-}
-button {
-    padding: 6px 12px;
-    font-size: 12px;
-    border-radius: 6px;
-    border: none;
-    cursor: pointer;
-}
-button:hover {
-    opacity: 0.85;
-}
+body { margin: 0; font-family: 'Inter', sans-serif; background: #f0f2f5; }
+#toolbar { padding: 10px; background: #fff; display: flex; gap: 8px; border-bottom: 1px solid #ccc; flex-wrap: wrap; }
+button { padding: 6px 12px; cursor: pointer; font-weight: 600; border-radius: 4px; border: 1px solid #aaa; background: #e2e8f0; }
+button:hover { background: #38bdf8; color: #fff; border-color: #0f172a; }
+#canvas { width: 100vw; height: 90vh; background: #fff; cursor: crosshair; }
+.node text { pointer-events: none; font-size: 12px; fill: #0f172a; font-weight: 600; text-anchor: middle; }
+.link { stroke: #0f172a; stroke-width: 2px; marker-end: url(#arrow); }
 </style>
 </head>
 <body>
 
-<header>
-    <div>Manual Cluster Builder</div>
-    <div id="toolbar">
-        <select id="node-type">
-            <option value="company">Company</option>
-            <option value="person">Person</option>
-            <option value="country">Country</option>
-            <option value="manufacturer">Manufacturer</option>
-            <option value="warehouse">Warehouse</option>
-            <option value="store">Store</option>
-            <option value="carrier">Carrier</option>
-            <option value="exporter">Exporter</option>
-            <option value="importer">Importer</option>
-            <option value="product">Product</option>
-            <option value="online">Online listing</option>
-            <option value="address">Address</option>
-            <option value="email">Email</option>
-            <option value="phone">Phone</option>
-            <option value="website">Website</option>
-            <option value="facebook">Facebook</option>
-            <option value="notes">Notes</option>
-        </select>
-        <button onclick="addNode()">Add Node</button>
-        <button onclick="addTextBox()">Add Text</button>
-        <button onclick="enableArrow()">Draw Arrow</button>
-    </div>
-</header>
+<div id="toolbar">
+    <button onclick="addNode('Exporter')">Exporter</button>
+    <button onclick="addNode('Company')">Company</button>
+    <button onclick="addNode('Person')">Person</button>
+    <button onclick="addNode('Product')">Product</button>
+    <button onclick="addNode('Warehouse')">Warehouse</button>
+    <button onclick="addNode('Store')">Store</button>
+    <button onclick="addNode('Carrier')">Carrier</button>
+    <button onclick="addNode('Online Listing')">Online Listing</button>
+    <button onclick="addNode('Address')">Address</button>
+    <button onclick="addNode('Email')">Email</button>
+    <button onclick="addNode('Phone')">Phone</button>
+    <button onclick="addNode('Website')">Website</button>
+    <button onclick="addNode('Facebook')">Facebook</button>
+    <button onclick="addNode('Notes')">Notes</button>
+    <button onclick="startLink()">Draw Arrow</button>
+</div>
 
-<div id="canvas-container"></div>
+<svg id="canvas"></svg>
 
 <script>
-const container = d3.select("#canvas-container");
+// ICON SVGS for node types (free FontAwesome-inspired)
+const ICONS = {
+    Exporter: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="32" cy="32" r="16" fill="#38bdf8"/></svg>',
+    Company: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#0f172a"/></svg>',
+    Person: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="32" cy="20" r="12" fill="#0f172a"/><rect x="20" y="32" width="24" height="24" fill="#38bdf8"/></svg>',
+    Product: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="14" y="14" width="36" height="36" fill="#facc15"/></svg>',
+    Warehouse: '<svg viewBox="0 0 64 64" width="30" height="30"><polygon points="8,56 32,32 56,56" fill="#84cc16"/></svg>',
+    Store: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="8" y="20" width="48" height="36" fill="#f472b6"/></svg>',
+    Carrier: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="16" cy="48" r="8" fill="#0f172a"/><circle cx="48" cy="48" r="8" fill="#0f172a"/><rect x="12" y="24" width="32" height="16" fill="#38bdf8"/></svg>',
+    "Online Listing": '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#f87171"/></svg>',
+    Address: '<svg viewBox="0 0 64 64" width="30" height="30"><path d="M32 4C20 4 12 16 12 28c0 12 20 32 20 32s20-20 20-32C52 16 44 4 32 4z" fill="#38bdf8"/></svg>',
+    Email: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="20" width="40" height="24" fill="#fbbf24"/><polyline points="12,20 32,36 52,20" fill="none" stroke="#0f172a" stroke-width="2"/></svg>',
+    Phone: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="24" y="12" width="16" height="40" fill="#38bdf8"/><circle cx="32" cy="48" r="2" fill="#0f172a"/></svg>',
+    Website: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="32" cy="32" r="28" fill="#0f172a"/></svg>',
+    Facebook: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#1877f2"/><text x="32" y="44" font-size="32" fill="#fff" text-anchor="middle" font-family="Arial">f</text></svg>',
+    Notes: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#a78bfa"/><line x1="16" y1="24" x2="48" y2="24" stroke="#fff" stroke-width="2"/><line x1="16" y1="32" x2="48" y2="32" stroke="#fff" stroke-width="2"/></svg>'
+};
+
+const svg = d3.select("#canvas");
+const width = window.innerWidth;
+const height = window.innerHeight;
+
 let nodes = [];
-let arrows = [];
-let drawingArrow = false;
-let arrowStart = null;
+let links = [];
+let nodeId = 0;
+let linkMode = false;
+let linkStart = null;
 
-// Add arrowhead marker
-const svg = container.append("svg")
-    .attr("width", "100%")
-    .attr("height", "100%")
-    .style("position", "absolute")
-    .style("top", 0)
-    .style("left", 0);
-
+// Arrow marker
 svg.append("defs").append("marker")
-    .attr("id", "arrowhead")
+    .attr("id", "arrow")
     .attr("viewBox", "0 -5 10 10")
-    .attr("refX", 10)
+    .attr("refX", 15)
     .attr("refY", 0)
     .attr("markerWidth", 6)
     .attr("markerHeight", 6)
     .attr("orient", "auto")
     .append("path")
     .attr("d", "M0,-5L10,0L0,5")
-    .attr("fill", "black");
+    .attr("fill", "#0f172a");
 
-// Drag behavior
-const drag = d3.drag()
-    .on("drag", function(event) {
-        d3.select(this)
-          .style("left", event.x + "px")
-          .style("top", event.y + "px");
-        updateArrows();
-    });
-
-function addNode() {
-    const type = document.getElementById("node-type").value;
-    const node = container.append("div")
-        .attr("class", `draggable node-${type}`)
-        .style("left", "50px")
-        .style("top", "50px")
-        .text(type.charAt(0).toUpperCase() + type.slice(1))
-        .call(drag.node() ? null : drag); // apply drag
-
-    node.on("click", function(event) {
-        if(drawingArrow) {
-            if(!arrowStart) {
-                arrowStart = this;
-            } else {
-                const start = arrowStart;
-                const end = this;
-                drawArrow(start, end);
-                arrowStart = null;
-                drawingArrow = false;
-            }
-        }
-    });
-
+// Add node
+function addNode(type){
+    const node = { id: nodeId++, type, x: Math.random()*width*0.7+50, y: Math.random()*height*0.6+50 };
     nodes.push(node);
+    draw();
 }
 
-function addTextBox() {
-    const box = container.append("div")
-        .attr("class", "text-box")
-        .attr("contenteditable", "true")
-        .style("left", "60px")
-        .style("top", "60px")
-        .text("Text");
-    box.call(drag);
+// Arrow mode
+function startLink(){
+    linkMode = !linkMode;
+    linkStart = null;
+    alert(linkMode ? "Click source and target nodes to draw arrow." : "Arrow mode off.");
 }
 
-function enableArrow() {
-    drawingArrow = true;
-    arrowStart = null;
-}
+// Draw
+function draw(){
+    // Links
+    const linkSelection = svg.selectAll(".link").data(links, d=>d.id);
+    linkSelection.join(
+        enter => enter.append("line").attr("class","link"),
+        update => update,
+        exit => exit.remove()
+    ).attr("x1",d=>getNode(d.source).x)
+     .attr("y1",d=>getNode(d.source).y)
+     .attr("x2",d=>getNode(d.target).x)
+     .attr("y2",d=>getNode(d.target).y);
 
-function drawArrow(startElem, endElem) {
-    const startRect = startElem.getBoundingClientRect();
-    const endRect = endElem.getBoundingClientRect();
-    const parentRect = container.node().getBoundingClientRect();
+    // Nodes
+    const nodeSelection = svg.selectAll(".node").data(nodes, d=>d.id);
+    const nodeEnter = nodeSelection.enter().append("g")
+        .attr("class","node")
+        .call(d3.drag()
+            .on("drag",(event,d)=>{
+                d.x = event.x;
+                d.y = event.y;
+                draw();
+            })
+        ).on("click",(event,d)=>{
+            if(linkMode){
+                if(!linkStart) linkStart=d.id;
+                else if(linkStart!==d.id){
+                    links.push({id:Date.now(),source:linkStart,target:d.id});
+                    draw();
+                    linkStart=null;
+                }
+            }
+        });
 
-    const x1 = startRect.left + startRect.width/2 - parentRect.left;
-    const y1 = startRect.top + startRect.height/2 - parentRect.top;
-    const x2 = endRect.left + endRect.width/2 - parentRect.left;
-    const y2 = endRect.top + endRect.height/2 - parentRect.top;
-
-    svg.append("line")
-        .attr("class", "arrow")
-        .attr("x1", x1)
-        .attr("y1", y1)
-        .attr("x2", x2)
-        .attr("y2", y2);
-
-    arrows.push({start: startElem, end: endElem});
-}
-
-function updateArrows() {
-    svg.selectAll(".arrow").each(function(d, i) {
-        const arrow = arrows[i];
-        if(!arrow) return;
-        const startRect = arrow.start.getBoundingClientRect();
-        const endRect = arrow.end.getBoundingClientRect();
-        const parentRect = container.node().getBoundingClientRect();
-        d3.select(this)
-          .attr("x1", startRect.left + startRect.width/2 - parentRect.left)
-          .attr("y1", startRect.top + startRect.height/2 - parentRect.top)
-          .attr("x2", endRect.left + endRect.width/2 - parentRect.left)
-          .attr("y2", endRect.top + endRect.height/2 - parentRect.top);
+    nodeEnter.each(function(d){
+        d3.select(this).html(ICONS[d.type]||`<rect x="-25" y="-15" width="50" height="30" fill="#38bdf8"></rect><text dy="5">${d.type}</text>`);
     });
+
+    nodeSelection.merge(nodeEnter)
+        .attr("transform",d=>`translate(${d.x},${d.y})`);
+
+    nodeSelection.exit().remove();
 }
 
+// Helper
+function getNode(id){ return nodes.find(n=>n.id===id); }
+
+// Double-click to add manual text
+svg.on("dblclick",function(event){
+    const coords = d3.pointer(event);
+    const text = prompt("Enter text:");
+    if(text){
+        nodes.push({id:nodeId++, type:text, x:coords[0], y:coords[1]});
+        draw();
+    }
+});
 </script>
 </body>
 </html>
