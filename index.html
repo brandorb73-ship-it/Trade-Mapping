@@ -3,176 +3,172 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manual Cluster Builder</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<title>Corporate Cluster Builder</title>
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <style>
-body, html { margin:0; padding:0; width:100%; height:100%; font-family:'Inter', sans-serif; background:#f8fafc; }
-#app { width:100%; height:100vh; position:relative; }
-#toolbar { position:absolute; top:10px; left:10px; z-index:1000; display:flex; gap:10px; }
-button { padding:6px 12px; font-size:13px; border-radius:5px; border:1px solid #38bdf8; background:white; cursor:pointer; }
-svg { width:100%; height:100%; border:1px solid #cbd5e1; background:white; }
-.viz-title { font-weight:700; font-size:16px; color:#0f172a; margin-bottom:6px; }
-.textbox input { font-size:12px; padding:2px; border:1px solid #94a3b8; border-radius:4px; }
+body { margin:0; font-family: 'Inter', sans-serif; background: #f4f5f7; }
+#toolbar { padding: 10px; background: #fff; border-bottom: 1px solid #ccc; display: flex; gap:10px; align-items:center; }
+.btn { padding:6px 12px; border:none; border-radius:5px; background:#0f172a; color:white; cursor:pointer; font-weight:600; }
+#cluster-svg { width:100vw; height:90vh; background:#f9fafb; }
+.node-label { font-size:12px; text-anchor:middle; fill:#0f172a; font-weight:600; pointer-events:none; }
+.text-box { font-size:14px; fill:#111; border:1px solid #ccc; padding:2px; cursor:text; }
 </style>
 </head>
 <body>
-<div id="app">
-  <div id="toolbar">
-    <select id="nodeType">
-      <option value="Company">Company</option>
-      <option value="Person">Person</option>
-      <option value="Product">Product</option>
-      <option value="Exporter">Exporter</option>
-      <option value="Importer">Importer</option>
-      <option value="Manufacturer">Manufacturer</option>
-      <option value="Warehouse">Warehouse</option>
-      <option value="Store">Store</option>
-      <option value="Carrier">Carrier</option>
-      <option value="OnlineListing">Online Listing</option>
-      <option value="Address">Address</option>
-      <option value="Email">Email</option>
-      <option value="Phone">Phone</option>
-      <option value="Website">Website</option>
-      <option value="Facebook">Facebook</option>
-      <option value="Notes">Notes</option>
-    </select>
-    <button id="addArrowBtn">Draw Arrow</button>
-  </div>
-  <svg id="canvas"></svg>
+
+<div id="toolbar">
+  <select id="node-type">
+    <option value="company">Company</option>
+    <option value="person">Person</option>
+    <option value="product">Product</option>
+    <option value="warehouse">Warehouse</option>
+    <option value="store">Store</option>
+    <option value="exporter">Exporter</option>
+    <option value="importer">Importer</option>
+    <option value="carrier">Carrier</option>
+  </select>
+  <button class="btn" id="add-node-btn">Add Node</button>
+  <button class="btn" id="draw-arrow-btn">Draw Arrow</button>
+  <button class="btn" id="add-text-btn">Add Text</button>
 </div>
 
-<script>
-// --- Setup SVG ---
-const svg = d3.select("#canvas");
-const width = window.innerWidth;
-const height = window.innerHeight;
+<svg id="cluster-svg"></svg>
 
-// --- Nodes & Links Data ---
-let nodes = [];
-let links = [];
-let nodeId = 0;
-let drawingArrow = false;
+<script>
+const svg = d3.select("#cluster-svg");
+let nodes = [], links = [], texts = [];
+let width = window.innerWidth, height = window.innerHeight*0.9;
+let arrowMode = false, textMode = false;
 let arrowSource = null;
 
-// --- Icons (SVG paths) ---
-const icons = {
-  Company: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z",
-  Person: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
-  Product: "M4 4h16v16H4z",
-  Exporter: "M12 2l9 21H3z",
-  Importer: "M2 12l21 9V3z",
-  Manufacturer: "M4 2h16v6H4z",
-  Warehouse: "M3 3h18v12H3z",
-  Store: "M2 2h20v4H2z",
-  Carrier: "M4 2h16v6H4z",
-  OnlineListing: "M3 3h18v18H3z",
-  Address: "M12 2C8 6 4 10 4 14c0 4 8 8 8 8s8-4 8-8c0-4-4-8-8-12z",
-  Email: "M2 4h20v16H2z",
-  Phone: "M6 2h12v20H6z",
-  Website: "M2 2h20v20H2z",
-  Facebook: "M12 2c-5.52 0-10 4.48-10 10s4.48 10 10 10v-7h-3v-3h3v-2c0-2.76 1.79-5 5-5h3v3h-3c-1.1 0-2 .9-2 2v1h5l-1 3h-4v7c5.52 0 10-4.48 10-10S17.52 2 12 2z",
-  Notes: "M4 2h16v20H4z"
+// Free professional icons
+const ICONS = {
+  company: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/building.svg",
+  person: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/person.svg",
+  product: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/box-seam.svg",
+  warehouse: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/house.svg",
+  store: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/shop.svg",
+  exporter: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/truck.svg",
+  importer: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/arrow-down.svg",
+  carrier: "https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/briefcase.svg"
 };
 
-// --- Draw nodes ---
-function drawNodes() {
-  const u = svg.selectAll(".node").data(nodes, d=>d.id);
+// Force simulation
+const simulation = d3.forceSimulation(nodes)
+  .force("charge", d3.forceManyBody().strength(-300))
+  .force("center", d3.forceCenter(width/2, height/2))
+  .force("link", d3.forceLink(links).id(d=>d.id).distance(120))
+  .on("tick", ticked);
 
-  const g = u.enter().append("g")
-    .attr("class","node")
-    .attr("transform", d=>`translate(${d.x},${d.y})`)
-    .call(d3.drag()
-      .on("drag", (event,d)=>{
-        d.x=event.x; d.y=event.y;
-        d3.select(event.sourceEvent.target.parentNode).attr("transform", `translate(${d.x},${d.y})`);
-        drawLinks();
-      })
-    );
+// Arrow marker
+svg.append("defs").append("marker")
+  .attr("id","arrowhead")
+  .attr("viewBox","0 -5 10 10")
+  .attr("refX",20)
+  .attr("refY",0)
+  .attr("markerWidth",6)
+  .attr("markerHeight",6)
+  .attr("orient","auto")
+  .append("path")
+  .attr("d","M0,-5L10,0L0,5")
+  .attr("fill","#0f172a");
 
-  g.append("path")
-    .attr("d", d=>icons[d.type])
-    .attr("fill","#38bdf8")
-    .attr("stroke","#0f172a")
-    .attr("stroke-width",1)
-    .attr("transform","scale(1.5) translate(-6,-6)");
+const linkGroup = svg.append("g").attr("class","links");
+const nodeGroup = svg.append("g").attr("class","nodes");
+const textGroup = svg.append("g").attr("class","texts");
 
-  g.append("text")
-    .text(d=>d.type)
-    .attr("x",0)
-    .attr("y",20)
-    .attr("text-anchor","middle")
-    .attr("font-size",12)
-    .attr("fill","#0f172a");
-
-  u.exit().remove();
-}
-
-// --- Draw links ---
-function drawLinks() {
-  const l = svg.selectAll(".link").data(links);
-  l.enter().append("line")
-    .attr("class","link")
+function update() {
+  // LINKS
+  const link = linkGroup.selectAll("line").data(links);
+  link.join("line")
     .attr("stroke","#0f172a")
     .attr("stroke-width",2)
-    .merge(l)
+    .attr("marker-end","url(#arrowhead)");
+
+  // NODES
+  const node = nodeGroup.selectAll("g").data(nodes, d=>d.id);
+  const nodeEnter = node.enter().append("g")
+    .call(d3.drag()
+      .on("start", dragStart)
+      .on("drag", dragged)
+      .on("end", dragEnd)
+    )
+    .on("click", nodeClick);
+
+  nodeEnter.append("image")
+    .attr("width",32)
+    .attr("height",32)
+    .attr("x",-16)
+    .attr("y",-16)
+    .attr("href", d=>d.icon);
+
+  nodeEnter.append("text")
+    .attr("class","node-label")
+    .attr("y",24)
+    .text(d=>d.type);
+
+  node.merge(nodeEnter);
+  node.exit().remove();
+
+  // TEXT BOXES
+  const tbox = textGroup.selectAll("text").data(texts, d=>d.id);
+  tbox.join("text")
+    .attr("x", d=>d.x)
+    .attr("y", d=>d.y)
+    .attr("contenteditable",true)
+    .text(d=>d.text)
+    .attr("fill","#111")
+    .attr("font-size",14)
+    .attr("cursor","text");
+}
+
+function ticked() {
+  linkGroup.selectAll("line")
     .attr("x1", d=>d.source.x)
     .attr("y1", d=>d.source.y)
     .attr("x2", d=>d.target.x)
     .attr("y2", d=>d.target.y);
-  l.exit().remove();
+
+  nodeGroup.selectAll("g")
+    .attr("transform", d=>"translate("+d.x+","+d.y+")");
 }
 
-// --- Add node on click ---
-svg.on("click", function(event){
-  if(drawingArrow) return;
-  const [x,y] = d3.pointer(event);
-  const type = document.getElementById("nodeType").value;
-  nodes.push({id:nodeId++, type, x, y});
-  drawNodes();
-});
+function dragStart(event,d) { if(!event.active) simulation.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; }
+function dragged(event,d){ d.fx=event.x; d.fy=event.y; }
+function dragEnd(event,d){ if(!event.active) simulation.alphaTarget(0); d.fx=null; d.fy=null; }
 
-// --- Arrow drawing ---
-document.getElementById("addArrowBtn").onclick = function(){
-  drawingArrow = !drawingArrow;
-  arrowSource = null;
-  this.textContent = drawingArrow ? "Click two nodes" : "Draw Arrow";
-};
+function addNode() {
+  const type = document.getElementById("node-type").value;
+  const newNode = { id: Date.now(), type, icon: ICONS[type], x:width/2, y:height/2 };
+  nodes.push(newNode);
+  simulation.nodes(nodes);
+  update();
+}
 
-svg.on("mousedown", function(event){
-  if(!drawingArrow) return;
-  const [x,y] = d3.pointer(event);
-  const target = nodes.find(n => Math.hypot(n.x-x,n.y-y)<20);
-  if(target){
-    if(!arrowSource) { arrowSource=target; }
-    else {
-      links.push({source:arrowSource,target:target});
-      arrowSource=null;
-      drawLinks();
+function nodeClick(event,d){
+  if(arrowMode){
+    if(!arrowSource){
+      arrowSource = d;
+    } else {
+      links.push({ source: arrowSource, target: d });
+      arrowSource = null;
+      arrowMode=false;
+      update();
     }
   }
-});
+}
 
-// --- Add text box on double click ---
-svg.on("dblclick", function(event){
-  const [x,y] = d3.pointer(event);
-  const g = svg.append("g")
-    .attr("class","textbox")
-    .attr("transform", `translate(${x},${y})`);
-  const foreign = g.append("foreignObject")
-    .attr("width",120)
-    .attr("height",30)
-    .append("xhtml:input")
-    .attr("type","text")
-    .attr("value","")
-    .style("width","100%")
-    .style("height","100%")
-    .style("font-size","12px")
-    .style("padding","2px");
-  g.call(d3.drag().on("drag",(event)=>{
-    g.attr("transform",`translate(${event.x},${event.y})`);
-  }));
-});
+function addText(event){
+  const coords = d3.pointer(event);
+  const newText = { id: Date.now(), x:coords[0], y:coords[1], text:"New Text" };
+  texts.push(newText);
+  update();
+}
+
+// Button handlers
+document.getElementById("add-node-btn").onclick=addNode;
+document.getElementById("draw-arrow-btn").onclick=()=>{arrowMode=true; arrowSource=null;};
+document.getElementById("add-text-btn").onclick=()=>{svg.on("click", addText);};
 
 </script>
 </body>
