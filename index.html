@@ -3,153 +3,177 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Manual Cluster Builder with Icons</title>
+<title>Manual Cluster Builder</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <style>
-body { margin: 0; font-family: 'Inter', sans-serif; background: #f0f2f5; }
-#toolbar { padding: 10px; background: #fff; display: flex; gap: 8px; border-bottom: 1px solid #ccc; flex-wrap: wrap; }
-button { padding: 6px 12px; cursor: pointer; font-weight: 600; border-radius: 4px; border: 1px solid #aaa; background: #e2e8f0; }
-button:hover { background: #38bdf8; color: #fff; border-color: #0f172a; }
-#canvas { width: 100vw; height: 90vh; background: #fff; cursor: crosshair; }
-.node text { pointer-events: none; font-size: 12px; fill: #0f172a; font-weight: 600; text-anchor: middle; }
-.link { stroke: #0f172a; stroke-width: 2px; marker-end: url(#arrow); }
+body, html { margin:0; padding:0; width:100%; height:100%; font-family:'Inter', sans-serif; background:#f8fafc; }
+#app { width:100%; height:100vh; position:relative; }
+#toolbar { position:absolute; top:10px; left:10px; z-index:1000; display:flex; gap:10px; }
+button { padding:6px 12px; font-size:13px; border-radius:5px; border:1px solid #38bdf8; background:white; cursor:pointer; }
+svg { width:100%; height:100%; border:1px solid #cbd5e1; background:white; }
+.viz-title { font-weight:700; font-size:16px; color:#0f172a; margin-bottom:6px; }
+.textbox input { font-size:12px; padding:2px; border:1px solid #94a3b8; border-radius:4px; }
 </style>
 </head>
 <body>
-
-<div id="toolbar">
-    <button onclick="addNode('Exporter')">Exporter</button>
-    <button onclick="addNode('Company')">Company</button>
-    <button onclick="addNode('Person')">Person</button>
-    <button onclick="addNode('Product')">Product</button>
-    <button onclick="addNode('Warehouse')">Warehouse</button>
-    <button onclick="addNode('Store')">Store</button>
-    <button onclick="addNode('Carrier')">Carrier</button>
-    <button onclick="addNode('Online Listing')">Online Listing</button>
-    <button onclick="addNode('Address')">Address</button>
-    <button onclick="addNode('Email')">Email</button>
-    <button onclick="addNode('Phone')">Phone</button>
-    <button onclick="addNode('Website')">Website</button>
-    <button onclick="addNode('Facebook')">Facebook</button>
-    <button onclick="addNode('Notes')">Notes</button>
-    <button onclick="startLink()">Draw Arrow</button>
+<div id="app">
+  <div id="toolbar">
+    <select id="nodeType">
+      <option value="Company">Company</option>
+      <option value="Person">Person</option>
+      <option value="Product">Product</option>
+      <option value="Exporter">Exporter</option>
+      <option value="Importer">Importer</option>
+      <option value="Manufacturer">Manufacturer</option>
+      <option value="Warehouse">Warehouse</option>
+      <option value="Store">Store</option>
+      <option value="Carrier">Carrier</option>
+      <option value="OnlineListing">Online Listing</option>
+      <option value="Address">Address</option>
+      <option value="Email">Email</option>
+      <option value="Phone">Phone</option>
+      <option value="Website">Website</option>
+      <option value="Facebook">Facebook</option>
+      <option value="Notes">Notes</option>
+    </select>
+    <button id="addArrowBtn">Draw Arrow</button>
+  </div>
+  <svg id="canvas"></svg>
 </div>
 
-<svg id="canvas"></svg>
-
 <script>
-// ICON SVGS for node types (free FontAwesome-inspired)
-const ICONS = {
-    Exporter: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="32" cy="32" r="16" fill="#38bdf8"/></svg>',
-    Company: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#0f172a"/></svg>',
-    Person: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="32" cy="20" r="12" fill="#0f172a"/><rect x="20" y="32" width="24" height="24" fill="#38bdf8"/></svg>',
-    Product: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="14" y="14" width="36" height="36" fill="#facc15"/></svg>',
-    Warehouse: '<svg viewBox="0 0 64 64" width="30" height="30"><polygon points="8,56 32,32 56,56" fill="#84cc16"/></svg>',
-    Store: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="8" y="20" width="48" height="36" fill="#f472b6"/></svg>',
-    Carrier: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="16" cy="48" r="8" fill="#0f172a"/><circle cx="48" cy="48" r="8" fill="#0f172a"/><rect x="12" y="24" width="32" height="16" fill="#38bdf8"/></svg>',
-    "Online Listing": '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#f87171"/></svg>',
-    Address: '<svg viewBox="0 0 64 64" width="30" height="30"><path d="M32 4C20 4 12 16 12 28c0 12 20 32 20 32s20-20 20-32C52 16 44 4 32 4z" fill="#38bdf8"/></svg>',
-    Email: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="20" width="40" height="24" fill="#fbbf24"/><polyline points="12,20 32,36 52,20" fill="none" stroke="#0f172a" stroke-width="2"/></svg>',
-    Phone: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="24" y="12" width="16" height="40" fill="#38bdf8"/><circle cx="32" cy="48" r="2" fill="#0f172a"/></svg>',
-    Website: '<svg viewBox="0 0 64 64" width="30" height="30"><circle cx="32" cy="32" r="28" fill="#0f172a"/></svg>',
-    Facebook: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#1877f2"/><text x="32" y="44" font-size="32" fill="#fff" text-anchor="middle" font-family="Arial">f</text></svg>',
-    Notes: '<svg viewBox="0 0 64 64" width="30" height="30"><rect x="12" y="12" width="40" height="40" fill="#a78bfa"/><line x1="16" y1="24" x2="48" y2="24" stroke="#fff" stroke-width="2"/><line x1="16" y1="32" x2="48" y2="32" stroke="#fff" stroke-width="2"/></svg>'
-};
-
+// --- Setup SVG ---
 const svg = d3.select("#canvas");
 const width = window.innerWidth;
 const height = window.innerHeight;
 
+// --- Nodes & Links Data ---
 let nodes = [];
 let links = [];
 let nodeId = 0;
-let linkMode = false;
-let linkStart = null;
+let drawingArrow = false;
+let arrowSource = null;
 
-// Arrow marker
-svg.append("defs").append("marker")
-    .attr("id", "arrow")
-    .attr("viewBox", "0 -5 10 10")
-    .attr("refX", 15)
-    .attr("refY", 0)
-    .attr("markerWidth", 6)
-    .attr("markerHeight", 6)
-    .attr("orient", "auto")
-    .append("path")
-    .attr("d", "M0,-5L10,0L0,5")
-    .attr("fill", "#0f172a");
+// --- Icons (SVG paths) ---
+const icons = {
+  Company: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z",
+  Person: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
+  Product: "M4 4h16v16H4z",
+  Exporter: "M12 2l9 21H3z",
+  Importer: "M2 12l21 9V3z",
+  Manufacturer: "M4 2h16v6H4z",
+  Warehouse: "M3 3h18v12H3z",
+  Store: "M2 2h20v4H2z",
+  Carrier: "M4 2h16v6H4z",
+  OnlineListing: "M3 3h18v18H3z",
+  Address: "M12 2C8 6 4 10 4 14c0 4 8 8 8 8s8-4 8-8c0-4-4-8-8-12z",
+  Email: "M2 4h20v16H2z",
+  Phone: "M6 2h12v20H6z",
+  Website: "M2 2h20v20H2z",
+  Facebook: "M12 2c-5.52 0-10 4.48-10 10s4.48 10 10 10v-7h-3v-3h3v-2c0-2.76 1.79-5 5-5h3v3h-3c-1.1 0-2 .9-2 2v1h5l-1 3h-4v7c5.52 0 10-4.48 10-10S17.52 2 12 2z",
+  Notes: "M4 2h16v20H4z"
+};
 
-// Add node
-function addNode(type){
-    const node = { id: nodeId++, type, x: Math.random()*width*0.7+50, y: Math.random()*height*0.6+50 };
-    nodes.push(node);
-    draw();
+// --- Draw nodes ---
+function drawNodes() {
+  const u = svg.selectAll(".node").data(nodes, d=>d.id);
+
+  const g = u.enter().append("g")
+    .attr("class","node")
+    .attr("transform", d=>`translate(${d.x},${d.y})`)
+    .call(d3.drag()
+      .on("drag", (event,d)=>{
+        d.x=event.x; d.y=event.y;
+        d3.select(event.sourceEvent.target.parentNode).attr("transform", `translate(${d.x},${d.y})`);
+        drawLinks();
+      })
+    );
+
+  g.append("path")
+    .attr("d", d=>icons[d.type])
+    .attr("fill","#38bdf8")
+    .attr("stroke","#0f172a")
+    .attr("stroke-width",1)
+    .attr("transform","scale(1.5) translate(-6,-6)");
+
+  g.append("text")
+    .text(d=>d.type)
+    .attr("x",0)
+    .attr("y",20)
+    .attr("text-anchor","middle")
+    .attr("font-size",12)
+    .attr("fill","#0f172a");
+
+  u.exit().remove();
 }
 
-// Arrow mode
-function startLink(){
-    linkMode = !linkMode;
-    linkStart = null;
-    alert(linkMode ? "Click source and target nodes to draw arrow." : "Arrow mode off.");
+// --- Draw links ---
+function drawLinks() {
+  const l = svg.selectAll(".link").data(links);
+  l.enter().append("line")
+    .attr("class","link")
+    .attr("stroke","#0f172a")
+    .attr("stroke-width",2)
+    .merge(l)
+    .attr("x1", d=>d.source.x)
+    .attr("y1", d=>d.source.y)
+    .attr("x2", d=>d.target.x)
+    .attr("y2", d=>d.target.y);
+  l.exit().remove();
 }
 
-// Draw
-function draw(){
-    // Links
-    const linkSelection = svg.selectAll(".link").data(links, d=>d.id);
-    linkSelection.join(
-        enter => enter.append("line").attr("class","link"),
-        update => update,
-        exit => exit.remove()
-    ).attr("x1",d=>getNode(d.source).x)
-     .attr("y1",d=>getNode(d.source).y)
-     .attr("x2",d=>getNode(d.target).x)
-     .attr("y2",d=>getNode(d.target).y);
-
-    // Nodes
-    const nodeSelection = svg.selectAll(".node").data(nodes, d=>d.id);
-    const nodeEnter = nodeSelection.enter().append("g")
-        .attr("class","node")
-        .call(d3.drag()
-            .on("drag",(event,d)=>{
-                d.x = event.x;
-                d.y = event.y;
-                draw();
-            })
-        ).on("click",(event,d)=>{
-            if(linkMode){
-                if(!linkStart) linkStart=d.id;
-                else if(linkStart!==d.id){
-                    links.push({id:Date.now(),source:linkStart,target:d.id});
-                    draw();
-                    linkStart=null;
-                }
-            }
-        });
-
-    nodeEnter.each(function(d){
-        d3.select(this).html(ICONS[d.type]||`<rect x="-25" y="-15" width="50" height="30" fill="#38bdf8"></rect><text dy="5">${d.type}</text>`);
-    });
-
-    nodeSelection.merge(nodeEnter)
-        .attr("transform",d=>`translate(${d.x},${d.y})`);
-
-    nodeSelection.exit().remove();
-}
-
-// Helper
-function getNode(id){ return nodes.find(n=>n.id===id); }
-
-// Double-click to add manual text
-svg.on("dblclick",function(event){
-    const coords = d3.pointer(event);
-    const text = prompt("Enter text:");
-    if(text){
-        nodes.push({id:nodeId++, type:text, x:coords[0], y:coords[1]});
-        draw();
-    }
+// --- Add node on click ---
+svg.on("click", function(event){
+  if(drawingArrow) return;
+  const [x,y] = d3.pointer(event);
+  const type = document.getElementById("nodeType").value;
+  nodes.push({id:nodeId++, type, x, y});
+  drawNodes();
 });
+
+// --- Arrow drawing ---
+document.getElementById("addArrowBtn").onclick = function(){
+  drawingArrow = !drawingArrow;
+  arrowSource = null;
+  this.textContent = drawingArrow ? "Click two nodes" : "Draw Arrow";
+};
+
+svg.on("mousedown", function(event){
+  if(!drawingArrow) return;
+  const [x,y] = d3.pointer(event);
+  const target = nodes.find(n => Math.hypot(n.x-x,n.y-y)<20);
+  if(target){
+    if(!arrowSource) { arrowSource=target; }
+    else {
+      links.push({source:arrowSource,target:target});
+      arrowSource=null;
+      drawLinks();
+    }
+  }
+});
+
+// --- Add text box on double click ---
+svg.on("dblclick", function(event){
+  const [x,y] = d3.pointer(event);
+  const g = svg.append("g")
+    .attr("class","textbox")
+    .attr("transform", `translate(${x},${y})`);
+  const foreign = g.append("foreignObject")
+    .attr("width",120)
+    .attr("height",30)
+    .append("xhtml:input")
+    .attr("type","text")
+    .attr("value","")
+    .style("width","100%")
+    .style("height","100%")
+    .style("font-size","12px")
+    .style("padding","2px");
+  g.call(d3.drag().on("drag",(event)=>{
+    g.attr("transform",`translate(${event.x},${event.y})`);
+  }));
+});
+
 </script>
 </body>
 </html>
