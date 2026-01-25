@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Manual Intelligence Cluster</title>
+<title>Shipment Intelligence Platform — Manual Intelligence Cluster</title>
 <script src="https://d3js.org/d3.v7.min.js"></script>
 
 <style>
@@ -12,6 +12,25 @@ body {
   background: #f4f6f8;
 }
 
+/* ===== BRAND HEADER ===== */
+#sip-header {
+  background: linear-gradient(90deg, #0f172a, #020617);
+  color: #e5e7eb;
+  padding: 14px 20px;
+  border-bottom: 1px solid #1e293b;
+}
+
+#sip-header .title {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+#sip-header .subtitle {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* ===== TOOLBAR ===== */
 #toolbar {
   display: flex;
   gap: 10px;
@@ -36,10 +55,11 @@ button {
 
 svg {
   width: 100vw;
-  height: calc(100vh - 52px);
+  height: calc(100vh - 120px);
   background: #f8fafc;
 }
 
+/* ===== NODES ===== */
 .node-label {
   font-size: 11px;
   text-anchor: middle;
@@ -48,41 +68,59 @@ svg {
   pointer-events: none;
 }
 
-textarea {
-  width: 180px;
-  height: 80px;
-  font-size: 13px;
-  border-radius: 6px;
+/* ===== TEXT BOX ===== */
+.textbox {
+  background: white;
   border: 1px solid #94a3b8;
-  padding: 6px;
+  border-radius: 6px;
+  padding: 4px;
+  position: relative;
+}
+
+.textbox textarea {
+  width: 160px;
+  height: 70px;
+  font-size: 12px;
+  border: none;
   resize: both;
+  outline: none;
+}
+
+.textbox .close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: #dc2626;
+  color: white;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
 }
 </style>
 </head>
 
 <body>
 
+<!-- HEADER -->
+<div id="sip-header">
+  <div class="title">Shipment Intelligence Platform</div>
+  <div class="subtitle">Manual Association & Entity Mapping</div>
+</div>
+
+<!-- TOOLBAR -->
 <div id="toolbar">
   <select id="nodeType">
-    <option value="Company">Company</option>
-    <option value="Person">Person</option>
-    <option value="Country">Country</option>
-    <option value="Manufacturer">Manufacturer</option>
-    <option value="Warehouse">Warehouse</option>
-    <option value="Store">Store</option>
-    <option value="Carrier">Carrier</option>
-    <option value="Exporter">Exporter</option>
-    <option value="Importer">Importer</option>
-    <option value="Product">Product</option>
-    <option value="Online Listing">Online Listing</option>
-    <option value="Address">Address</option>
-    <option value="Email">Email</option>
-    <option value="Phone">Phone</option>
-    <option value="Website">Website</option>
-    <option value="Facebook">Facebook</option>
-    <option value="Notes">Notes</option>
+    <option>Company</option><option>Person</option><option>Country</option>
+    <option>Manufacturer</option><option>Warehouse</option><option>Store</option>
+    <option>Carrier</option><option>Exporter</option><option>Importer</option>
+    <option>Product</option><option>Online Listing</option><option>Address</option>
+    <option>Email</option><option>Phone</option><option>Website</option>
+    <option>Facebook</option><option>Notes</option>
   </select>
-
   <button id="addNode">Add Node</button>
   <button id="drawArrow">Draw Arrow</button>
   <button id="addText">Add Text</button>
@@ -92,33 +130,19 @@ textarea {
 
 <script>
 const svg = d3.select("#canvas");
-const width = window.innerWidth;
-const height = window.innerHeight;
-
-let nodes = [];
-let links = [];
+const nodes = [];
+const links = [];
 let arrowMode = false;
 let arrowSource = null;
 
-/* ===== COLORED SVG ICON PATHS ===== */
-const ICONS = {
-  Company:   { path: "M4 22V2h16v20", color:"#2563eb" },
-  Person:    { path: "M12 12a5 5 0 1 0-0.001-10A5 5 0 0 0 12 12z M2 22c0-5 20-5 20 0", color:"#16a34a" },
-  Country:   { path: "M12 2a10 10 0 1 0 0.001 0z", color:"#059669" },
-  Manufacturer:{ path:"M3 21h18V8l-6-4-6 4z", color:"#dc2626" },
-  Warehouse: { path:"M2 10l10-6 10 6v10H2z", color:"#7c3aed" },
-  Store:     { path:"M3 9h18v12H3z", color:"#d97706" },
-  Carrier:   { path:"M3 13h15l3 4v4H3z", color:"#0ea5e9" },
-  Exporter:  { path:"M12 2l6 6h-4v6h-4V8H6z", color:"#0284c7" },
-  Importer:  { path:"M12 22l-6-6h4v-6h4v6h4z", color:"#9333ea" },
-  Product:   { path:"M4 4h16v16H4z", color:"#db2777" },
-  "Online Listing":{ path:"M4 6h16v12H4z", color:"#14b8a6" },
-  Address:   { path:"M12 2c-4 0-7 3-7 7 0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z", color:"#ea580c" },
-  Email:     { path:"M2 6h20v12H2z", color:"#475569" },
-  Phone:     { path:"M6 2h12v20H6z", color:"#0f766e" },
-  Website:   { path:"M12 2a10 10 0 1 0 0.001 0z", color:"#0369a1" },
-  Facebook:  { path:"M14 8h3V4h-3c-3 0-5 2-5 5v3H6v4h3v6h4v-6h3l1-4h-4V9c0-.6.4-1 1-1z", color:"#1877f2" },
-  Notes:     { path:"M4 2h16v20H4z", color:"#64748b" }
+/* ===== ICON COLORS (corporate palette) ===== */
+const ICON_COLORS = {
+  Company:"#2563eb", Person:"#16a34a", Country:"#059669",
+  Manufacturer:"#dc2626", Warehouse:"#7c3aed", Store:"#d97706",
+  Carrier:"#0ea5e9", Exporter:"#0284c7", Importer:"#9333ea",
+  Product:"#db2777", "Online Listing":"#14b8a6",
+  Address:"#ea580c", Email:"#475569", Phone:"#0f766e",
+  Website:"#0369a1", Facebook:"#1877f2", Notes:"#64748b"
 };
 
 /* ===== ARROW MARKER ===== */
@@ -126,8 +150,7 @@ svg.append("defs")
   .append("marker")
   .attr("id","arrow")
   .attr("viewBox","0 -5 10 10")
-  .attr("refX",22)
-  .attr("refY",0)
+  .attr("refX",28)
   .attr("markerWidth",6)
   .attr("markerHeight",6)
   .attr("orient","auto")
@@ -139,56 +162,51 @@ const linkLayer = svg.append("g");
 const nodeLayer = svg.append("g");
 const textLayer = svg.append("g");
 
-/* ===== UPDATE ===== */
+/* ===== RENDER ===== */
 function render() {
 
   linkLayer.selectAll("line")
     .data(links)
     .join("line")
-    .attr("x1", d=>d.source.x)
-    .attr("y1", d=>d.source.y)
-    .attr("x2", d=>d.target.x)
-    .attr("y2", d=>d.target.y)
+    .attr("x1",d=>d.source.x)
+    .attr("y1",d=>d.source.y)
+    .attr("x2",d=>d.target.x)
+    .attr("y2",d=>d.target.y)
     .attr("stroke","#0f172a")
     .attr("stroke-width",2)
     .attr("marker-end","url(#arrow)");
 
-  const node = nodeLayer.selectAll("g")
-    .data(nodes, d=>d.id);
+  const node = nodeLayer.selectAll("g").data(nodes,d=>d.id);
 
   const enter = node.enter().append("g")
-    .attr("transform", d=>`translate(${d.x},${d.y})`)
+    .attr("transform",d=>`translate(${d.x},${d.y})`)
     .call(d3.drag().on("drag",(e,d)=>{
-      d.x=e.x; d.y=e.y; render();
+      d.x = Math.max(40, Math.min(window.innerWidth-40, e.x));
+      d.y = Math.max(40, Math.min(window.innerHeight-40, e.y));
+      render();
     }))
     .on("click",(e,d)=>{
       if(arrowMode){
         if(!arrowSource) arrowSource=d;
         else{
           links.push({source:arrowSource,target:d});
-          arrowSource=null;
           arrowMode=false;
+          arrowSource=null;
           render();
         }
       }
     });
 
-  enter.append("svg")
-    .attr("width",32)
-    .attr("height",32)
-    .attr("viewBox","0 0 24 24")
-    .append("path")
-    .attr("d", d=>ICONS[d.type].path)
-    .attr("fill", d=>ICONS[d.type].color);
+  enter.append("circle")
+    .attr("r",16)
+    .attr("fill",d=>ICON_COLORS[d.type] || "#64748b");
 
   enter.append("text")
-    .attr("y",42)
+    .attr("y",36)
     .attr("class","node-label")
     .text(d=>d.type);
 
-  node.merge(enter)
-    .attr("transform", d=>`translate(${d.x},${d.y})`);
-
+  node.merge(enter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
 }
 
@@ -196,30 +214,35 @@ function render() {
 document.getElementById("addNode").onclick = () => {
   const type = document.getElementById("nodeType").value;
   nodes.push({
-    id: Date.now(),
+    id: crypto.randomUUID(),
     type,
-    x: 200 + Math.random()*300,
-    y: 150 + Math.random()*300
+    x: 120 + Math.random()*500,
+    y: 120 + Math.random()*300
   });
   render();
 };
 
 document.getElementById("drawArrow").onclick = () => {
-  arrowMode=true;
-  arrowSource=null;
+  arrowMode = true;
+  arrowSource = null;
 };
 
 document.getElementById("addText").onclick = () => {
-  svg.on("click",(event)=>{
-    const [x,y]=d3.pointer(event);
+  svg.on("click.text",(event)=>{
+    const [x,y] = d3.pointer(event);
     const fo = textLayer.append("foreignObject")
-      .attr("x",x)
-      .attr("y",y)
-      .attr("width",200)
-      .attr("height",100);
+      .attr("x",x).attr("y",y)
+      .attr("width",180).attr("height",100)
+      .call(d3.drag().on("drag",(e)=>{
+        fo.attr("x",e.x).attr("y",e.y);
+      }));
 
-    fo.append("xhtml:textarea")
-      .attr("placeholder","Type notes here...");
+    const box = fo.append("xhtml:div").attr("class","textbox");
+    box.append("div").attr("class","close").text("×")
+      .on("click",()=>fo.remove());
+    box.append("textarea").attr("placeholder","Type notes here…");
+
+    svg.on("click.text", null);
   });
 };
 </script>
