@@ -1,81 +1,132 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Corporate Cluster Builder</title>
+<meta charset="UTF-8" />
+<title>Manual Intelligence Cluster</title>
 <script src="https://d3js.org/d3.v7.min.js"></script>
+
 <style>
-body { margin:0; font-family: 'Inter', sans-serif; background: #f4f5f7; }
-#toolbar { padding: 10px; background: #fff; border-bottom: 1px solid #ccc; display: flex; gap:10px; align-items:center; flex-wrap:wrap;}
-.btn { padding:6px 12px; border:none; border-radius:5px; background:#0f172a; color:white; cursor:pointer; font-weight:600; }
-#cluster-svg { width:100vw; height:90vh; background:#f9fafb; overflow:hidden; }
-.node-label { font-size:12px; text-anchor:middle; fill:#0f172a; font-weight:600; pointer-events:none; }
-.text-box { font-size:14px; fill:#111; cursor:text; }
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  background: #f4f6f8;
+}
+
+#toolbar {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+button, select {
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+}
+
+button {
+  background: #0f172a;
+  color: white;
+}
+
+svg {
+  width: 100vw;
+  height: calc(100vh - 52px);
+  background: #f8fafc;
+}
+
+.node-label {
+  font-size: 11px;
+  text-anchor: middle;
+  fill: #0f172a;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+textarea {
+  width: 180px;
+  height: 80px;
+  font-size: 13px;
+  border-radius: 6px;
+  border: 1px solid #94a3b8;
+  padding: 6px;
+  resize: both;
+}
 </style>
 </head>
+
 <body>
 
 <div id="toolbar">
-  <select id="node-type">
-    <option value="company">Company</option>
-    <option value="person">Person</option>
-    <option value="country">Country</option>
-    <option value="manufacturer">Manufacturer</option>
-    <option value="warehouse">Warehouse</option>
-    <option value="store">Store</option>
-    <option value="carrier">Carrier</option>
-    <option value="exporter">Exporter</option>
-    <option value="importer">Importer</option>
-    <option value="product">Product</option>
-    <option value="online">Online Listing</option>
-    <option value="address">Address</option>
-    <option value="email">Email</option>
-    <option value="phone">Phone</option>
-    <option value="website">Website</option>
-    <option value="facebook">Facebook</option>
-    <option value="notes">Notes</option>
+  <select id="nodeType">
+    <option value="Company">Company</option>
+    <option value="Person">Person</option>
+    <option value="Country">Country</option>
+    <option value="Manufacturer">Manufacturer</option>
+    <option value="Warehouse">Warehouse</option>
+    <option value="Store">Store</option>
+    <option value="Carrier">Carrier</option>
+    <option value="Exporter">Exporter</option>
+    <option value="Importer">Importer</option>
+    <option value="Product">Product</option>
+    <option value="Online Listing">Online Listing</option>
+    <option value="Address">Address</option>
+    <option value="Email">Email</option>
+    <option value="Phone">Phone</option>
+    <option value="Website">Website</option>
+    <option value="Facebook">Facebook</option>
+    <option value="Notes">Notes</option>
   </select>
-  <button class="btn" id="add-node-btn">Add Node</button>
-  <button class="btn" id="draw-arrow-btn">Draw Arrow</button>
-  <button class="btn" id="add-text-btn">Add Text</button>
+
+  <button id="addNode">Add Node</button>
+  <button id="drawArrow">Draw Arrow</button>
+  <button id="addText">Add Text</button>
 </div>
 
-<svg id="cluster-svg"></svg>
+<svg id="canvas"></svg>
 
 <script>
-const svg = d3.select("#cluster-svg");
-let nodes = [], links = [], texts = [];
-let width = window.innerWidth, height = window.innerHeight*0.9;
-let arrowMode = false, textMode = false;
+const svg = d3.select("#canvas");
+const width = window.innerWidth;
+const height = window.innerHeight;
+
+let nodes = [];
+let links = [];
+let arrowMode = false;
 let arrowSource = null;
 
-// Colored SVG Icons for each node type
+/* ===== COLORED SVG ICON PATHS ===== */
 const ICONS = {
-  company: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/building.svg", color:"#1f77b4"},
-  person: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/person.svg", color:"#ff7f0e"},
-  country: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/globe.svg", color:"#2ca02c"},
-  manufacturer: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/gear.svg", color:"#d62728"},
-  warehouse: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/house.svg", color:"#9467bd"},
-  store: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/shop.svg", color:"#8c564b"},
-  carrier: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/truck.svg", color:"#e377c2"},
-  exporter: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/arrow-up.svg", color:"#7f7f7f"},
-  importer: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/arrow-down.svg", color:"#bcbd22"},
-  product: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/box-seam.svg", color:"#17becf"},
-  online: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/cursor.svg", color:"#aec7e8"},
-  address: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/geo-alt.svg", color:"#ffbb78"},
-  email: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/envelope.svg", color:"#98df8a"},
-  phone: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/telephone.svg", color:"#ff9896"},
-  website: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/globe2.svg", color:"#c5b0d5"},
-  facebook: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/facebook.svg", color:"#c49c94"},
-  notes: {url:"https://cdn.jsdelivr.net/npm/bootstrap-icons/icons/file-text.svg", color:"#f7b6d2"}
+  Company:   { path: "M4 22V2h16v20", color:"#2563eb" },
+  Person:    { path: "M12 12a5 5 0 1 0-0.001-10A5 5 0 0 0 12 12z M2 22c0-5 20-5 20 0", color:"#16a34a" },
+  Country:   { path: "M12 2a10 10 0 1 0 0.001 0z", color:"#059669" },
+  Manufacturer:{ path:"M3 21h18V8l-6-4-6 4z", color:"#dc2626" },
+  Warehouse: { path:"M2 10l10-6 10 6v10H2z", color:"#7c3aed" },
+  Store:     { path:"M3 9h18v12H3z", color:"#d97706" },
+  Carrier:   { path:"M3 13h15l3 4v4H3z", color:"#0ea5e9" },
+  Exporter:  { path:"M12 2l6 6h-4v6h-4V8H6z", color:"#0284c7" },
+  Importer:  { path:"M12 22l-6-6h4v-6h4v6h4z", color:"#9333ea" },
+  Product:   { path:"M4 4h16v16H4z", color:"#db2777" },
+  "Online Listing":{ path:"M4 6h16v12H4z", color:"#14b8a6" },
+  Address:   { path:"M12 2c-4 0-7 3-7 7 0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7z", color:"#ea580c" },
+  Email:     { path:"M2 6h20v12H2z", color:"#475569" },
+  Phone:     { path:"M6 2h12v20H6z", color:"#0f766e" },
+  Website:   { path:"M12 2a10 10 0 1 0 0.001 0z", color:"#0369a1" },
+  Facebook:  { path:"M14 8h3V4h-3c-3 0-5 2-5 5v3H6v4h3v6h4v-6h3l1-4h-4V9c0-.6.4-1 1-1z", color:"#1877f2" },
+  Notes:     { path:"M4 2h16v20H4z", color:"#64748b" }
 };
 
-// Arrow marker
-svg.append("defs").append("marker")
-  .attr("id","arrowhead")
+/* ===== ARROW MARKER ===== */
+svg.append("defs")
+  .append("marker")
+  .attr("id","arrow")
   .attr("viewBox","0 -5 10 10")
-  .attr("refX",20)
+  .attr("refX",22)
   .attr("refY",0)
   .attr("markerWidth",6)
   .attr("markerHeight",6)
@@ -84,92 +135,94 @@ svg.append("defs").append("marker")
   .attr("d","M0,-5L10,0L0,5")
   .attr("fill","#0f172a");
 
-const linkGroup = svg.append("g").attr("class","links");
-const nodeGroup = svg.append("g").attr("class","nodes");
-const textGroup = svg.append("g").attr("class","texts");
+const linkLayer = svg.append("g");
+const nodeLayer = svg.append("g");
+const textLayer = svg.append("g");
 
-function update() {
-  // LINKS
-  const link = linkGroup.selectAll("line").data(links);
-  link.join("line")
+/* ===== UPDATE ===== */
+function render() {
+
+  linkLayer.selectAll("line")
+    .data(links)
+    .join("line")
+    .attr("x1", d=>d.source.x)
+    .attr("y1", d=>d.source.y)
+    .attr("x2", d=>d.target.x)
+    .attr("y2", d=>d.target.y)
     .attr("stroke","#0f172a")
     .attr("stroke-width",2)
-    .attr("marker-end","url(#arrowhead)");
+    .attr("marker-end","url(#arrow)");
 
-  // NODES
-  const node = nodeGroup.selectAll("g").data(nodes, d=>d.id);
-  const nodeEnter = node.enter().append("g")
-    .attr("transform", d=>"translate("+d.x+","+d.y+")")
-    .call(d3.drag()
-      .on("drag", dragged)
-    )
-    .on("click", nodeClick);
+  const node = nodeLayer.selectAll("g")
+    .data(nodes, d=>d.id);
 
-  nodeEnter.append("image")
+  const enter = node.enter().append("g")
+    .attr("transform", d=>`translate(${d.x},${d.y})`)
+    .call(d3.drag().on("drag",(e,d)=>{
+      d.x=e.x; d.y=e.y; render();
+    }))
+    .on("click",(e,d)=>{
+      if(arrowMode){
+        if(!arrowSource) arrowSource=d;
+        else{
+          links.push({source:arrowSource,target:d});
+          arrowSource=null;
+          arrowMode=false;
+          render();
+        }
+      }
+    });
+
+  enter.append("svg")
     .attr("width",32)
     .attr("height",32)
-    .attr("x",-16)
-    .attr("y",-16)
-    .attr("href", d=>d.icon.url)
-    .attr("fill", d=>d.icon.color);
+    .attr("viewBox","0 0 24 24")
+    .append("path")
+    .attr("d", d=>ICONS[d.type].path)
+    .attr("fill", d=>ICONS[d.type].color);
 
-  nodeEnter.append("text")
+  enter.append("text")
+    .attr("y",42)
     .attr("class","node-label")
-    .attr("y",24)
     .text(d=>d.type);
 
-  node.merge(nodeEnter)
+  node.merge(enter)
+    .attr("transform", d=>`translate(${d.x},${d.y})`);
+
   node.exit().remove();
-
-  // TEXT BOXES
-  const tbox = textGroup.selectAll("text").data(texts, d=>d.id);
-  tbox.join("text")
-    .attr("x", d=>d.x)
-    .attr("y", d=>d.y)
-    .text(d=>d.text)
-    .attr("fill","#111")
-    .attr("font-size",14)
-    .attr("cursor","text");
 }
 
-function dragged(event,d){ d.x=event.x; d.y=event.y; update(); }
+/* ===== ACTIONS ===== */
+document.getElementById("addNode").onclick = () => {
+  const type = document.getElementById("nodeType").value;
+  nodes.push({
+    id: Date.now(),
+    type,
+    x: 200 + Math.random()*300,
+    y: 150 + Math.random()*300
+  });
+  render();
+};
 
-function addNode() {
-  const type = document.getElementById("node-type").value;
-  const padding = 50;
-  const x = Math.random()*(width-2*padding)+padding;
-  const y = Math.random()*(height-2*padding)+padding;
-  const newNode = { id: Date.now(), type, icon: ICONS[type], x, y };
-  nodes.push(newNode);
-  update();
-}
+document.getElementById("drawArrow").onclick = () => {
+  arrowMode=true;
+  arrowSource=null;
+};
 
-function nodeClick(event,d){
-  if(arrowMode){
-    if(!arrowSource){
-      arrowSource = d;
-    } else {
-      links.push({ source: arrowSource, target: d });
-      arrowSource = null;
-      arrowMode=false;
-      update();
-    }
-  }
-}
+document.getElementById("addText").onclick = () => {
+  svg.on("click",(event)=>{
+    const [x,y]=d3.pointer(event);
+    const fo = textLayer.append("foreignObject")
+      .attr("x",x)
+      .attr("y",y)
+      .attr("width",200)
+      .attr("height",100);
 
-function addText(event){
-  const coords = d3.pointer(event);
-  const newText = { id: Date.now(), x:coords[0], y:coords[1], text:"New Text" };
-  texts.push(newText);
-  update();
-}
-
-// Buttons
-document.getElementById("add-node-btn").onclick=addNode;
-document.getElementById("draw-arrow-btn").onclick=()=>{arrowMode=true; arrowSource=null; svg.on("click", null);};
-document.getElementById("add-text-btn").onclick=()=>{svg.on("click", addText);};
-
-update();
+    fo.append("xhtml:textarea")
+      .attr("placeholder","Type notes here...");
+  });
+};
 </script>
+
 </body>
 </html>
