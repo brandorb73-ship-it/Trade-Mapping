@@ -161,17 +161,6 @@ const nodeEnter = node.enter()
       .on("drag", (e, d) => {
         d.x = e.x;
         d.y = e.y;
-
-        // move attached texts safely
-        d3.selectAll(`.node-text[data-node-id="${d.id}"]`)
-          .each(function () {
-            const t = d3.select(this);
-            const x = parseFloat(t.attr("x")) || 0;
-            const y = parseFloat(t.attr("y")) || 0;
-            t.attr("x", x + (e.dx || 0));
-            t.attr("y", y + (e.dy || 0));
-          });
-
         render();
       })
       .on("end", (e, d) => {
@@ -179,8 +168,11 @@ const nodeEnter = node.enter()
         d.y = Math.round(d.y / grid) * grid;
         render();
       })
-  );
-    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
+  )
+  .on("click", (e, d) => {
+    e.stopPropagation();
+    selectedElement = d;
+  });
       if(arrowMode){ 
         if(!arrowSource) arrowSource=d; 
         else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } 
