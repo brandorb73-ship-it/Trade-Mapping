@@ -179,37 +179,48 @@ function render() {
   link.exit().remove();
 
   // --- LINK TEXTS ---
-  const lt = linkLayer.selectAll(".link-text").data(linkTexts, d => d.id);
-  const ltEnter = lt.enter().append("foreignObject")
-    .attr("class", "link-text")
-    .attr("width", 120)
-    .attr("height", 30)
-    .call(d3.drag()
-      .on("drag", (e, t) => {
-        t.x = e.x; t.y = e.y;
-        d3.select(e.sourceEvent.target.parentNode).attr("x", t.x).attr("y", t.y);
-      })
-    )
-    .on("contextmenu", (e, t) => {
-      e.preventDefault();
-      saveHistory();
-      linkTexts.splice(linkTexts.indexOf(t), 1);
-      render();
-    });
+// --- Render link-attached texts ---
+linkLayer.selectAll(".link-text").remove(); // remove old
 
-  ltEnter.append("xhtml:textarea")
-    .style("background", "transparent")
-    .style("color", "#000")
-    .style("border", "none")
-    .style("resize", "none")
-    .style("outline", "none")
-    .style("font-size", "12px")
-    .text(d => d.text || "")
-    .on("input", function (e, d) {
-      d.text = this.value;
-      this.style.height = "auto";
-      this.style.height = this.scrollHeight + "px";
-    });
+links.forEach(link => {
+  if (!link.texts) return;
+
+  link.texts.forEach(t => {
+    const fo = svg.append("foreignObject")
+      .attr("class", "link-text")
+      .attr("x", t.x)
+      .attr("y", t.y)
+      .attr("width", 120)
+      .attr("height", 30)
+      .call(d3.drag()
+        .on("drag", (e, d) => {
+          t.x = e.x;
+          t.y = e.y;
+          fo.attr("x", t.x).attr("y", t.y);
+        })
+      )
+      .on("contextmenu", (e) => {
+        e.preventDefault();
+        saveHistory();
+        link.texts.splice(link.texts.indexOf(t), 1);
+        fo.remove();
+      });
+
+    fo.append("xhtml:textarea")
+      .style("background", "transparent")
+      .style("color", "#000")
+      .style("border", "1px solid #ccc")
+      .style("resize", "none")
+      .style("outline", "none")
+      .style("font-size", "12px")
+      .text(t.text)
+      .on("input", function () {
+        t.text = this.value;
+        this.style.height = "auto";
+        this.style.height = this.scrollHeight + "px";
+      });
+  });
+});
 
   lt.merge(ltEnter)
     .attr("x", d => d.x)
@@ -290,27 +301,31 @@ function render() {
 }
 
 // ===== ADD TEXT BUTTON =====
+// ===== Add Text on link =====
 document.getElementById("addText").onclick = () => {
   if (!selectedElement || !links.includes(selectedElement)) {
-    alert("Select a line/arrow first to add text near it.");
+    alert("Select a link first to add text");
     return;
   }
+
+  const link = selectedElement;
 
   svg.on("click.text", (e) => {
     saveHistory();
     const [x, y] = d3.pointer(e);
-    linkTexts.push({
+
+    if (!link.texts) link.texts = [];
+    link.texts.push({
       id: crypto.randomUUID(),
       x,
       y,
-      text: "",
-      link: selectedElement
+      text: "New Text"
     });
+
     render();
-    svg.on("click.text", null); // remove listener after one click
+    svg.on("click.text", null);
   });
 };
-
 // ===== BUTTONS =====
 document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node",texts:[]}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
