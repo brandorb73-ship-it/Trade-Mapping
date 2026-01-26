@@ -262,13 +262,6 @@ document.getElementById("logoInput").onchange=(e)=>{ const file=e.target.files[0
 document.getElementById("toggleSidebar").onclick=()=>{ const sb=document.getElementById("sidebar"); sb.style.display=sb.style.display==="flex"?"none":"flex"; };
 
 // ===== SAVED DIAGRAMS =====
-  function relinkLinks() {
-  const nodeMap = new Map(nodes.map(n => [n.id, n]));
-  links.forEach(l => {
-    l.source = nodeMap.get(l.source.id || l.source);
-    l.target = nodeMap.get(l.target.id || l.target);
-  });
-}
 function refreshSaved(){
   const list=document.getElementById("savedList"); list.innerHTML="";
   Object.keys(localStorage).filter(k=>k.startsWith("diagram-")).forEach(k=>{
