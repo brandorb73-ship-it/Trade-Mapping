@@ -123,7 +123,7 @@ svg {
 <div id="main">
 
 <div id="toolbar">
-  <select id="nodeType">
+  <select id="nodeType"></select>
     <option>Company</option>
     <option>Person</option>
     <option>Warehouse</option>
@@ -153,16 +153,35 @@ let arrowMode = false;
 let arrowSource = null;
 
 /* ===== ICON MAP ===== */
-const ICONS = {
-  Company:"icons/building.png",
-  Person:"icons/bussiness-man.png",
-  Warehouse:"icons/warehouse.png",
-  Carrier:"icons/cargo-vessel.png",
-  Product:"icons/products.png",
-  Email:"icons/email.png",
-  Website:"icons/laptop.png",
-  Warning:"icons/warning.png"
-};
+const ICON_REGISTRY = [
+  { type:"Air Freight", icon:"icons/air-freight.png" },
+  { type:"Aircraft Carrier", icon:"icons/aircraft-carrier.png" },
+  { type:"Company", icon:"icons/building.png" },
+  { type:"Office Building", icon:"icons/office-building.png" },
+  { type:"Person (Male)", icon:"icons/bussiness-man.png" },
+  { type:"Person (Female)", icon:"icons/girl.png" },
+  { type:"Warehouse", icon:"icons/warehouse.png" },
+  { type:"Factory", icon:"icons/factory.png" },
+  { type:"Cargo Vessel", icon:"icons/cargo-vessel.png" },
+  { type:"Delivery Truck", icon:"icons/delivery-truck.png" },
+  { type:"Exporter", icon:"icons/export.png" },
+  { type:"Product", icon:"icons/products.png" },
+  { type:"Online Listing", icon:"icons/online-shopping.png" },
+  { type:"Email", icon:"icons/email.png" },
+  { type:"Phone", icon:"icons/smartphone.png" },
+  { type:"Website", icon:"icons/laptop.png" },
+  { type:"Facebook", icon:"icons/facebook.png" },
+  { type:"Instagram", icon:"icons/instagram.png" },
+  { type:"LinkedIn", icon:"icons/linkedin.png" },
+  { type:"TikTok", icon:"icons/tiktok.png" },
+  { type:"Twitter", icon:"icons/twitter.png" },
+  { type:"YouTube", icon:"icons/youtube.png" },
+  { type:"Location Pin", icon:"icons/location-pin.png" },
+  { type:"Address", icon:"icons/pin.png" },
+  { type:"Earth / Country", icon:"icons/earth.png" },
+  { type:"Warning", icon:"icons/warning.png" },
+  { type:"Danger", icon:"icons/danger.png" }
+];
 
 svg.append("defs")
   .append("marker")
