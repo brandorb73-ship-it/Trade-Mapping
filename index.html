@@ -28,9 +28,8 @@ html,body{margin:0;padding:0;height:100%;font-family:Inter,sans-serif;background
 .saved-item{background:#e8e8e8;padding:6px;border-radius:6px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;cursor:pointer;}
 .saved-item button{background:#0073e6;border:none;color:white;border-radius:4px;cursor:pointer;}
 
-.node-label{fill:#000;font-size:12px;text-anchor:middle;cursor:text;pointer-events:all;}
-.textbox{background:transparent;color:#000;padding:0;border:none;font-size:12px;}
 .textbox textarea{background:transparent;color:#000;border:none;resize:none;outline:none;font-size:12px;width:auto;min-width:40px;}
+.node-label{font-size:12px;text-anchor:middle;cursor:text;}
 .selected{stroke:#0073e6;stroke-width:2;}
 </style>
 </head>
@@ -59,8 +58,6 @@ html,body{margin:0;padding:0;height:100%;font-family:Inter,sans-serif;background
       <option value="supplier">Supplier</option>
       <option value="owner">Owner</option>
       <option value="alias">Alias</option>
-      <option value="transit">Transit</option>
-      <option value="payment">Payment</option>
     </select>
     <input type="color" id="arrowColor" value="#0073e6" />
     <button id="addNode">Add Node</button>
@@ -97,11 +94,11 @@ document.getElementById("changePassBtn").onclick=()=>{
 
 // ===== VARIABLES =====
 const svg=d3.select("#canvas");
-const grid=20;
 let nodes=[],links=[],texts=[];
 let historyStack=[];
 let arrowMode=false,arrowSource=null;
 let selectedElement=null;
+const grid=20;
 
 // ===== ICONS =====
 const ICONS={
@@ -121,10 +118,11 @@ const ICONS={
 "Danger":"icons/danger.png"};
 const DEFAULT_ICON="icons/default.png";
 
+// Fill nodeType dropdown
 const nodeTypeSelect=document.getElementById("nodeType");
 Object.keys(ICONS).forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; nodeTypeSelect.appendChild(o); });
 
-// ===== ARROW MARKER =====
+// ===== MARKERS =====
 svg.append("defs").append("marker")
   .attr("id","arrow")
   .attr("viewBox","0 -5 10 10")
@@ -148,7 +146,6 @@ function render(){
     .attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
     .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y)
     .attr("stroke",d=>d.color).attr("stroke-width",1.6)
-    .attr("stroke-dasharray",d=>d.type==="alias"?"4,2":null)
     .attr("marker-end","url(#arrow)")
     .classed("selected",d=>selectedElement===d)
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; render(); });
@@ -165,10 +162,8 @@ function render(){
 
   nodeEnter.append("image")
     .attr("href", d=>ICONS[d.type]||DEFAULT_ICON)
-    .attr("width",36)
-    .attr("height",36)
-    .attr("x",-18)
-    .attr("y",-18);
+    .attr("width",36).attr("height",36)
+    .attr("x",-18).attr("y",-18);
 
   nodeEnter.append("foreignObject")
     .attr("x",-40).attr("y",30).attr("width",80).attr("height",24)
@@ -178,7 +173,7 @@ function render(){
     .style("color","#000")
     .style("font-size","12px")
     .style("cursor","text")
-    .text(d => d.label||"Node")
+    .text(d=>d.label||"Node")
     .on("input",function(e,d){ d.label=this.textContent; });
 
   node.merge(nodeEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
@@ -187,43 +182,22 @@ function render(){
   // TEXT BOXES
   const tx=textLayer.selectAll("foreignObject").data(texts,d=>d.id);
   const txEnter=tx.enter().append("foreignObject")
-    .attr("x",d=>d.x)
-    .attr("y",d=>d.y)
-    .attr("width",100)
-    .attr("height",24)
-    .call(d3.drag().on("drag",(e,d)=>{
-      d.x=e.x; d.y=e.y;
-      d3.select(e.sourceEvent.target.parentNode).attr("x",d.x).attr("y",d.y);
-    }))
+    .attr("x",d=>d.x).attr("y",d=>d.y)
+    .attr("width",100).attr("height",24)
+    .call(d3.drag().on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; d3.select(e.sourceEvent.target.parentNode).attr("x",d.x).attr("y",d.y); }))
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
 
   txEnter.append("xhtml:div")
-    .attr("class","textbox")
     .append("textarea")
-    .style("background","transparent")
-    .style("color","#000")
-    .style("border","none")
-    .style("resize","none")
-    .style("outline","none")
-    .style("font-size","12px")
-    .on("input",function(e,d){
-      this.style.width=(this.value.length+1)+"ch";
-      this.style.height="auto";
-      this.style.height=this.scrollHeight+"px";
-      d.text=this.value;
-    })
+    .style("background","transparent").style("color","#000").style("border","none").style("resize","none").style("outline","none").style("font-size","12px")
+    .on("input",function(e,d){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; d.text=this.value; })
     .text(d=>d.text||"");
 
-  tx.merge(txEnter);
-  tx.exit().remove();
+  tx.merge(txEnter); tx.exit().remove();
 }
 
 // ===== BUTTONS =====
-document.getElementById("addNode").onclick=()=>{
-  saveHistory();
-  nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node"});
-  render();
-};
+document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node"}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 document.getElementById("addText").onclick=()=>{ svg.on("click.text",(e)=>{ saveHistory(); const [x,y]=d3.pointer(e); texts.push({id:crypto.randomUUID(),x,y,text:""}); render(); svg.on("click.text",null); }); };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; texts=h.texts; render(); } };
@@ -238,8 +212,7 @@ document.getElementById("saveDiagram").onclick=()=>{
   refreshSaved();
 };
 document.getElementById("exportPDF").onclick=async()=>{
-  const wrapper=document.createElement("div");
-  wrapper.style.background="#fff"; wrapper.style.width="1200px"; wrapper.style.height="800px"; wrapper.appendChild(document.getElementById("canvas").cloneNode(true));
+  const wrapper=document.createElement("div"); wrapper.style.background="#fff"; wrapper.style.width="1200px"; wrapper.style.height="800px"; wrapper.appendChild(document.getElementById("canvas").cloneNode(true));
   document.body.appendChild(wrapper);
   const canvas=await html2canvas(wrapper,{backgroundColor:"#fff"});
   const imgData=canvas.toDataURL("image/png");
@@ -251,10 +224,7 @@ document.getElementById("exportPDF").onclick=async()=>{
 document.getElementById("logoInput").onchange=(e)=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=function(ev){ document.getElementById("logoPreview").src=ev.target.result; }; reader.readAsDataURL(file); };
 
 // ===== SIDEBAR TOGGLE =====
-document.getElementById("toggleSidebar").onclick=()=>{
-  const sb=document.getElementById("sidebar");
-  sb.style.display=sb.style.display==="flex"?"none":"flex";
-};
+document.getElementById("toggleSidebar").onclick=()=>{ const sb=document.getElementById("sidebar"); sb.style.display=sb.style.display==="flex"?"none":"flex"; };
 
 // ===== SAVED DIAGRAMS =====
 function refreshSaved(){
@@ -277,17 +247,15 @@ refreshSaved();
 
 // ===== DELETE WITH KEY =====
 document.addEventListener("keydown",(e)=>{
-  if(e.key==="Delete"){
-    if(selectedElement){
-      saveHistory();
-      if(nodes.includes(selectedElement)){
-        nodes.splice(nodes.indexOf(selectedElement),1);
-        for(let i=links.length-1;i>=0;i--){ if(links[i].source===selectedElement||links[i].target===selectedElement) links.splice(i,1); }
-      } else if(links.includes(selectedElement)){
-        links.splice(links.indexOf(selectedElement),1);
-      }
-      selectedElement=null; render();
+  if(e.key==="Delete" && selectedElement){
+    saveHistory();
+    if(nodes.includes(selectedElement)){
+      nodes.splice(nodes.indexOf(selectedElement),1);
+      for(let i=links.length-1;i>=0;i--){ if(links[i].source===selectedElement||links[i].target===selectedElement) links.splice(i,1); }
+    } else if(links.includes(selectedElement)){
+      links.splice(links.indexOf(selectedElement),1);
     }
+    selectedElement=null; render();
   }
 });
 </script>
