@@ -177,8 +177,6 @@ const nodeEnter = node.enter()
         if(!arrowSource) arrowSource=d; 
         else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } 
       } 
-    });
-
   nodeEnter.append("image")
     .attr("href", d=>ICONS[d.type]||DEFAULT_ICON)
     .attr("width",36).attr("height",36)
