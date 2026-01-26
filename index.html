@@ -124,15 +124,6 @@ svg {
 
 <div id="toolbar">
   <select id="nodeType"></select>
-    <option>Company</option>
-    <option>Person</option>
-    <option>Warehouse</option>
-    <option>Carrier</option>
-    <option>Product</option>
-    <option>Email</option>
-    <option>Website</option>
-    <option>Warning</option>
-  </select>
   <button id="addNode">Add Node</button>
   <button id="drawArrow">Draw Arrow</button>
   <button id="addText">Add Text</button>
@@ -152,7 +143,7 @@ const texts = [];
 let arrowMode = false;
 let arrowSource = null;
 
-/* ===== ICON MAP ===== */
+/* ===== ICON REGISTRY ===== */
 const ICON_REGISTRY = [
   { type:"Air Freight", icon:"icons/air-freight.png" },
   { type:"Aircraft Carrier", icon:"icons/aircraft-carrier.png" },
@@ -183,6 +174,19 @@ const ICON_REGISTRY = [
   { type:"Danger", icon:"icons/danger.png" }
 ];
 
+/* ===== ICON MAP + DROPDOWN ===== */
+const ICONS = {};
+const nodeTypeSelect = document.getElementById("nodeType");
+
+ICON_REGISTRY.forEach(d => {
+  ICONS[d.type] = d.icon;
+  const opt = document.createElement("option");
+  opt.value = d.type;
+  opt.textContent = d.type;
+  nodeTypeSelect.appendChild(opt);
+});
+
+/* ===== ARROW MARKER ===== */
 svg.append("defs")
   .append("marker")
   .attr("id","arrow")
@@ -211,20 +215,23 @@ function render() {
     .attr("stroke","#94a3b8")
     .attr("marker-end","url(#arrow)");
 
-  const node = nodeLayer.selectAll("g").data(nodes,d=>d.id);
+  const node = nodeLayer.selectAll("g")
+    .data(nodes,d=>d.id);
 
   const enter = node.enter().append("g")
     .attr("transform",d=>`translate(${d.x},${d.y})`)
     .call(d3.drag().on("drag",(e,d)=>{
-      d.x = e.x; d.y = e.y; render();
+      d.x = e.x;
+      d.y = e.y;
+      render();
     }))
     .on("click",(e,d)=>{
       if(!arrowMode) return;
-      if(!arrowSource) arrowSource=d;
+      if(!arrowSource) arrowSource = d;
       else {
-        links.push({source:arrowSource,target:d});
-        arrowMode=false;
-        arrowSource=null;
+        links.push({ source: arrowSource, target: d });
+        arrowMode = false;
+        arrowSource = null;
         render();
       }
     });
@@ -246,9 +253,9 @@ function render() {
 document.getElementById("addNode").onclick = () => {
   nodes.push({
     id: crypto.randomUUID(),
-    type: document.getElementById("nodeType").value,
-    x: 200 + Math.random()*300,
-    y: 200 + Math.random()*200
+    type: nodeTypeSelect.value,
+    x: 200 + Math.random() * 300,
+    y: 200 + Math.random() * 200
   });
   render();
 };
@@ -272,10 +279,7 @@ document.getElementById("addText").onclick = () => {
     box.append("div").attr("class","close").text("×")
       .on("click",()=>fo.remove());
 
-    const ta = box.append("textarea")
-      .on("input",function(){
-        this.style.width = (this.value.length+1)+"ch";
-      });
+    box.append("textarea");
 
     svg.on("click.text",null);
   });
@@ -284,20 +288,21 @@ document.getElementById("addText").onclick = () => {
 /* ===== SAVE / LOAD ===== */
 function refreshSaved() {
   const list = document.getElementById("savedList");
-  list.innerHTML="";
-  Object.keys(localStorage).filter(k=>k.startsWith("diagram-")).forEach(k=>{
-    const div = document.createElement("div");
-    div.className="saved-item";
-    div.innerHTML=`${k.replace("diagram-","")}
-      <button>x</button>`;
-    div.onclick=()=>loadDiagram(k);
-    div.querySelector("button").onclick=(e)=>{
-      e.stopPropagation();
-      localStorage.removeItem(k);
-      refreshSaved();
-    };
-    list.appendChild(div);
-  });
+  list.innerHTML = "";
+  Object.keys(localStorage)
+    .filter(k=>k.startsWith("diagram-"))
+    .forEach(k=>{
+      const div = document.createElement("div");
+      div.className="saved-item";
+      div.innerHTML=`${k.replace("diagram-","")} <button>x</button>`;
+      div.onclick=()=>loadDiagram(k);
+      div.querySelector("button").onclick=(e)=>{
+        e.stopPropagation();
+        localStorage.removeItem(k);
+        refreshSaved();
+      };
+      list.appendChild(div);
+    });
 }
 
 function saveDiagram() {
@@ -309,12 +314,13 @@ function saveDiagram() {
 
 function loadDiagram(key) {
   const data = JSON.parse(localStorage.getItem(key));
-  nodes.length=0; links.length=0;
+  nodes.length = 0;
+  links.length = 0;
   data.nodes.forEach(n=>nodes.push(n));
   data.links.forEach(l=>{
     links.push({
-      source:nodes.find(n=>n.id===l.source.id),
-      target:nodes.find(n=>n.id===l.target.id)
+      source: nodes.find(n=>n.id===l.source.id),
+      target: nodes.find(n=>n.id===l.target.id)
     });
   });
   render();
@@ -338,7 +344,7 @@ document.getElementById("exportPNG").onclick = () => {
     a.href = canvas.toDataURL("image/png");
     a.click();
   };
-  img.src = "data:image/svg+xml;base64,"+btoa(svgData);
+  img.src = "data:image/svg+xml;base64," + btoa(svgData);
 };
 </script>
 
