@@ -162,13 +162,6 @@ function render(){
         d.x=e.x; d.y=e.y; 
         if(d.texts) d.texts.forEach(t=>{ t.x += e.dx; t.y += e.dy; });
         render(); 
-        // 🔒 MINIMAL + SAFE: move attached texts with node
-document.querySelectorAll(`.node-text[data-node-id="${node.id}"]`)
-  .forEach(textEl => {
-      const x = parseFloat(textEl.getAttribute("x")) || 0;
-      const y = parseFloat(textEl.getAttribute("y")) || 0;
-      textEl.setAttribute("x", x + dx);
-      textEl.setAttribute("y", y + dy);
   });
       })
       .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
