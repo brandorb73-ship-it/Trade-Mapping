@@ -12,36 +12,25 @@ html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
 #loginScreen, #app { width:100%; height:100%; display:flex; justify-content:center; align-items:center; }
 #loginScreen { flex-direction:column; }
 #loginScreen input { padding:6px 10px; margin:5px 0; border-radius:6px; border:1px solid #ccc; font-size:14px; color:#000; background:#fff; }
-#app { display:none; flex-direction:column; height:100vh; position:relative; }
+#app { display:none; flex-direction:column; height:100vh; }
 
 #header { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f0f0f0; border-bottom:1px solid #ccc; z-index:10; }
 #header input { background:transparent; color:#000; border:none; font-size:16px; font-weight:bold; width:300px; }
 #header img { max-height:36px; }
 
-#toolbar { display:flex; gap:6px; padding:8px; background:#f0f0f0; border-bottom:1px solid #ccc; flex-wrap:wrap; z-index:10; }
+#toolbar { display:flex; gap:6px; padding:8px; background:#f0f0f0; border-bottom:1px solid #ccc; flex-wrap:wrap; flex:0 0 auto; }
+
 #toolbar button, #toolbar select, #toolbar input[type=color] { background:#e0e0e0; color:#000; border:1px solid #999; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
 
-#main { flex:1; position:relative; overflow:hidden; }
+#main { flex:1; display:flex; flex-direction:row; position:relative; overflow:hidden; }
 
-#sidebar { width:220px; background:#f8f8f8; border-right:1px solid #ccc; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:20; overflow-y:auto; box-shadow:2px 0 5px rgba(0,0,0,0.1);}
+#sidebar { width:220px; background:#f8f8f8; border-right:1px solid #ccc; padding:6px; display:flex; flex-direction:column; position:relative; z-index:5; overflow-y:auto; box-shadow:2px 0 5px rgba(0,0,0,0.1); display:none; }
 #sidebar h3 { font-size:12px; color:#0073e6; margin-bottom:6px; }
 .saved-item { background:#e8e8e8; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
 .saved-item button { background:#0073e6; border:none; color:white; border-radius:4px; cursor:pointer; }
 
-#canvas {
-  position:absolute;
-  top:0;
-  left:0;
-  right:0;
-  bottom:0;
-  cursor:default;
-  z-index:0; /* make sure SVG is behind toolbar */
-  pointer-events:all;
-}
-#toolbar {
-  position:relative; /* ensure it is above SVG */
-  z-index:10;
-}
+#canvas { flex:1; background:#fff; cursor:default; }
+
 .node-label { fill:#000; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
 .textbox { background:transparent; color:#000; padding:2px; border:none; font-size:12px; }
 .textbox textarea { background:transparent; color:#000; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
@@ -206,7 +195,6 @@ document.getElementById("addNode").onclick=()=>{
   nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node"});
   render();
 };
-
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 document.getElementById("addText").onclick=()=>{ svg.on("click.text",(e)=>{ saveHistory(); const [x,y]=d3.pointer(e); texts.push({id:crypto.randomUUID(),x,y,text:""}); render(); svg.on("click.text",null); }); };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; texts=h.texts; render(); } };
