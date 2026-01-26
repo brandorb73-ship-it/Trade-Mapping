@@ -8,27 +8,28 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
 <style>
-body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; }
-#loginScreen, #app { width:100%; height:100%; display:flex; justify-content:center; align-items:center; background:#0b1220; color:#fff; }
+body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; background:#0b1220; color:#fff; }
+#loginScreen, #app { width:100%; height:100%; display:flex; justify-content:center; align-items:center; }
 #loginScreen { flex-direction:column; }
 #loginScreen input { padding:6px 10px; margin:5px 0; border-radius:6px; border:none; font-size:14px; }
 #app { display:none; flex-direction:column; height:100vh; }
 #header { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#0b1220; border-bottom:1px solid #1e3a5f; }
 #header input { background:transparent; color:#fff; border:none; font-size:16px; font-weight:bold; }
 #header img { max-height:36px; }
-#toolbar { display:flex; gap:6px; padding:8px; background:#0b1220; border-bottom:1px solid #1e3a5f; }
+#toolbar { display:flex; gap:6px; padding:8px; background:#0b1220; border-bottom:1px solid #1e3a5f; flex-wrap:wrap; }
 #toolbar button, #toolbar select, #toolbar input[type=color] { background:#111c2f; color:#e5e7eb; border:1px solid #1e40af; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
 #main { display:flex; flex:1; position:relative; }
-#sidebar { width:200px; background:#0b1220; border-right:1px solid #1e3a5f; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:10; overflow-y:auto; }
+#sidebar { width:220px; background:#0b1220; border-right:1px solid #1e3a5f; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:10; overflow-y:auto; }
 #sidebar h3 { font-size:12px; color:#93c5fd; margin-bottom:6px; }
 .saved-item { background:#111c2f; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
 .saved-item button { background:#1e40af; border:none; color:white; border-radius:4px; cursor:pointer; }
 #canvas { flex:1; background:#0b1220; width:100%; height:100%; }
-.node-label { fill:#fff; font-size:11px; text-anchor:middle; cursor:text; }
+.node-label { fill:#fff; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
 .textbox { background:transparent; color:#fff; padding:2px; border:none; font-size:12px; }
 .textbox textarea { background:transparent; color:#fff; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
 .tab-btn { background:#111c2f; color:#93c5fd; border:none; padding:4px 8px; margin-right:4px; cursor:pointer; border-radius:4px; font-size:12px; }
 .tab-btn.active { background:#1e40af; color:#fff; }
+.selected { stroke:#3b82f6; stroke-width:2; }
 </style>
 </head>
 
@@ -104,7 +105,7 @@ const grid=20;
 let nodes=[],links=[],texts=[];
 let historyStack=[];
 let arrowMode=false,arrowSource=null;
-let selectedNode=null;
+let selectedElement=null;
 
 // ===== ICONS MAPPING =====
 const ICONS={
@@ -154,18 +155,26 @@ function render(){
     .attr("stroke",d=>d.color).attr("stroke-width",1.6)
     .attr("stroke-dasharray",d=>d.type==="alias"?"4,2":null)
     .attr("marker-end","url(#arrow)")
-    .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); links.splice(links.indexOf(d),1); render(); });
+    .classed("selected",d=>selectedElement===d)
+    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; render(); })
+    .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); links.splice(links.indexOf(d),1); if(selectedElement===d) selectedElement=null; render(); });
 
   // NODES
   const node=nodeLayer.selectAll("g").data(nodes,d=>d.id);
   const enter=node.enter().append("g")
-    .call(d3.drag().on("drag",(e,d)=>{d.x=e.x; d.y=e.y; render();}).on("end",(e,d)=>{d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render();}))
-    .on("click",(e,d)=>{ selectedNode=d; if(arrowMode){ if(!arrowSource) arrowSource=d; else{ saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } })
-    .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); nodes.splice(nodes.indexOf(d),1); for(let i=links.length-1;i>=0;i--){if(links[i].source===d||links[i].target===d) links.splice(i,1);} render(); });
+    .attr("cursor","pointer")
+    .call(d3.drag().on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; updateLinks(d); render(); }).on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; updateLinks(d); render(); }))
+    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; if(arrowMode){ if(!arrowSource) arrowSource=d; else{ saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
 
   enter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  enter.append("text").attr("class","node-label").attr("y",30).attr("contenteditable","true").text(d=>d.label||"")
+  enter.append("text")
+    .attr("class","node-label")
+    .attr("y",30)
+    .attr("text-anchor","middle")
+    .attr("contenteditable","true")
+    .text(d=>d.label||"")
     .on("input",(e,d)=>{ d.label=e.target.textContent; });
+
   node.merge(enter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
 
@@ -176,10 +185,15 @@ function render(){
     .call(d3.drag().on("drag",(e,d)=>{ d3.select(e.sourceEvent.target.parentNode).attr("x",e.x).attr("y",e.y); d.x=e.x; d.y=e.y; }))
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
 
-  const div=txEnter.append("xhtml:div").attr("class","textbox");
-  div.append("textarea").on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; }).text(d=>d.text||"");
-  tx.merge(txEnter);
-  tx.exit().remove();
+  txEnter.append("xhtml:div").attr("class","textbox")
+    .append("textarea").on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; }).text(d=>d.text||"");
+
+  tx.merge(txEnter); tx.exit().remove();
+}
+
+// Update arrows connected to a node
+function updateLinks(node){
+  links.forEach(l=>{ if(l.source===node || l.target===node){ } });
 }
 
 // ===== BUTTONS =====
@@ -247,10 +261,22 @@ function refreshSaved(){
 }
 refreshSaved();
 
-// ===== DELETE NODE WITH KEYBOARD =====
+// ===== DELETE WITH KEY =====
 document.addEventListener("keydown",(e)=>{
-  if(e.key==="Delete" && selectedNode){ saveHistory(); nodes.splice(nodes.indexOf(selectedNode),1); for(let i=links.length-1;i>=0;i--){if(links[i].source===selectedNode||links[i].target===selectedNode) links.splice(i,1);} selectedNode=null; render(); }
+  if(e.key==="Delete"){
+    if(selectedElement){
+      saveHistory();
+      if(nodes.includes(selectedElement)){
+        nodes.splice(nodes.indexOf(selectedElement),1);
+        for(let i=links.length-1;i>=0;i--){ if(links[i].source===selectedElement||links[i].target===selectedElement) links.splice(i,1); }
+      } else if(links.includes(selectedElement)){
+        links.splice(links.indexOf(selectedElement),1);
+      }
+      selectedElement=null; render();
+    }
+  }
 });
+
 </script>
 
 </body>
