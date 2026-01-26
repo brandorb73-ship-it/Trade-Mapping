@@ -101,7 +101,7 @@ const grid=20;
 const ICONS={
 "Air Freight":"icons/air-freight.png","Aircraft Carrier":"icons/aircraft-carrier.png",
 "Company":"icons/building.png","Office Building":"icons/office-building.png",
-"Person (Male)":"https://raw.githubusercontent.com/brandorb73-ship-it/Manual-Cluster/main/icons/business-man.png",
+"Person (Male)":"icons/bussiness-man.png"
 "Warehouse":"icons/warehouse.png","Factory":"icons/factory.png",
 "Cargo Vessel":"icons/cargo-vessel.png","Delivery Truck":"icons/delivery-truck.png",
 "Exporter":"icons/export.png","Product":"icons/products.png",
@@ -195,21 +195,49 @@ function render(){
   node.exit().remove();
 
   // --- ARROW TEXTS ---
-  const txt = textLayer.selectAll("g.arrowText").data(arrowTexts,d=>d.id);
-  const txtEnter = txt.enter().append("g").classed("arrowText",true)
-    .call(d3.drag()
-      .on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; render(); })
-    );
-  txtEnter.append("foreignObject")
-    .attr("width",150).attr("height",30)
-    .append("xhtml:textarea")
-    .style("background","transparent").style("border","1px solid #ccc").style("resize","none").style("outline","none")
-    .style("color","#000").style("font-size","12px")
-    .text(d=>d.text||"")
-    .on("input",function(e,d){ d.text=this.value; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; });
-  txt.merge(txtEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
-  txt.exit().remove();
-}
+  // --- Render texts (arrow / free texts)
+const textSel = svg.selectAll(".arrow-text").data(texts, d => d.id);
+
+const textEnter = textSel.enter()
+  .append("foreignObject")
+  .attr("class", "arrow-text")
+  .attr("x", d => d.x)
+  .attr("y", d => d.y)
+  .attr("width", 140)   // full width box
+  .attr("height", 50)   // enough height for multiple lines
+  .call(d3.drag()
+    .on("drag", (e, d) => {
+      d.x = e.x;
+      d.y = e.y;
+      d3.select(e.sourceEvent.target.parentNode)
+        .attr("x", d.x)
+        .attr("y", d.y);
+    })
+  );
+
+textEnter.append("xhtml:textarea")
+  .style("background", "transparent")   // no grey box
+  .style("color", "#000")
+  .style("border", "1px solid #999")   // optional full border
+  .style("resize", "none")
+  .style("outline", "none")
+  .style("font-size", "12px")
+  .style("padding", "2px")
+  .style("box-sizing", "border-box")
+  .style("width", "100%")
+  .style("height", "100%")
+  .text(d => d.text || "")
+  .on("input", function(e,d){
+      d.text = this.value;
+      this.style.height = "auto";
+      this.style.height = this.scrollHeight + "px";
+  });
+
+textSel.merge(textEnter)
+  .attr("x", d => d.x)
+  .attr("y", d => d.y);
+
+textSel.exit().remove();
 
 // ===== BUTTONS =====
 document.getElementById("addNode").onclick=()=>{ 
@@ -218,13 +246,25 @@ document.getElementById("addNode").onclick=()=>{
   render(); 
 };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
-document.getElementById("addText").onclick=()=>{ 
-  svg.on("click.text", (e)=>{
+document.getElementById("addText").onclick = () => {
+  if (!arrowMode && !selectedElement) {
+    alert("Click near a link to add text or select a node.");
+    return;
+  }
+
+  svg.on("click.text", (e) => {
     saveHistory();
-    const [x,y]=d3.pointer(e);
-    arrowTexts.push({id:crypto.randomUUID(),x,y,text:""});
+    const [x, y] = d3.pointer(e);
+
+    texts.push({
+      id: crypto.randomUUID(),
+      x,
+      y,
+      text: ""
+    });
+
     render();
-    svg.on("click.text",null);
+    svg.on("click.text", null); // remove listener after one click
   });
 };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; arrowTexts=h.arrowTexts; render(); } };
