@@ -28,8 +28,20 @@ html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
 .saved-item { background:#e8e8e8; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
 .saved-item button { background:#0073e6; border:none; color:white; border-radius:4px; cursor:pointer; }
 
-#canvas { position:absolute; top:0; left:0; right:0; bottom:0; cursor:default; }
-
+#canvas {
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  bottom:0;
+  cursor:default;
+  z-index:0; /* make sure SVG is behind toolbar */
+  pointer-events:all;
+}
+#toolbar {
+  position:relative; /* ensure it is above SVG */
+  z-index:10;
+}
 .node-label { fill:#000; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
 .textbox { background:transparent; color:#000; padding:2px; border:none; font-size:12px; }
 .textbox textarea { background:transparent; color:#000; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
