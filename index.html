@@ -162,15 +162,18 @@ function render(){
 
   // NODES
   const node=nodeLayer.selectAll("g").data(nodes,d=>d.id);
-  const enter=node.enter().append("g")
+  const nodeEnter=node.enter().append("g")
     .attr("cursor","pointer")
-    .call(d3.drag().on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; updateLinks(d); render(); }).on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; updateLinks(d); render(); }))
-    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; if(arrowMode){ if(!arrowSource) arrowSource=d; else{ saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
+    .call(d3.drag()
+      .on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; render(); })
+      .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
+    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
+      if(arrowMode){ if(!arrowSource) arrowSource=d; else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
 
-  enter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  enter.append("text").attr("class","node-label").attr("y",30).attr("text-anchor","middle").attr("contenteditable","true").text(d=>d.label||"").on("input",(e,d)=>{ d.label=e.target.textContent; });
+  nodeEnter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
+  nodeEnter.append("text").attr("class","node-label").attr("y",30).attr("text-anchor","middle").attr("contenteditable","true").text(d=>d.label).on("input",(e,d)=>{ d.label=e.target.textContent; });
 
-  node.merge(enter).attr("transform",d=>`translate(${d.x},${d.y})`);
+  node.merge(nodeEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
 
   // TEXTS
@@ -185,10 +188,13 @@ function render(){
   tx.merge(txEnter); tx.exit().remove();
 }
 
-function updateLinks(node){ links.forEach(l=>{}); }
-
 // ===== BUTTONS =====
-document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:""}); render(); };
+document.getElementById("addNode").onclick=()=>{
+  saveHistory();
+  nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node"});
+  render();
+};
+
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 document.getElementById("addText").onclick=()=>{ svg.on("click.text",(e)=>{ saveHistory(); const [x,y]=d3.pointer(e); texts.push({id:crypto.randomUUID(),x,y,text:""}); render(); svg.on("click.text",null); }); };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; texts=h.texts; render(); } };
