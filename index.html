@@ -6,7 +6,6 @@
 <script src="https://d3js.org/d3.v7.min.js"></script>
 
 <style>
-/* ===== GLOBAL ===== */
 body {
   margin: 0;
   font-family: Inter, system-ui, sans-serif;
@@ -25,31 +24,6 @@ body {
   padding: 10px;
 }
 
-#sidebar h3 {
-  font-size: 12px;
-  margin: 10px 0;
-  color: #93c5fd;
-}
-
-.saved-item {
-  display: flex;
-  justify-content: space-between;
-  background: #111c2f;
-  padding: 6px;
-  margin-bottom: 6px;
-  border-radius: 6px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.saved-item button {
-  background: #1d4ed8;
-  border: none;
-  color: white;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
 /* ===== MAIN ===== */
 #main {
   flex: 1;
@@ -59,33 +33,33 @@ body {
 
 #toolbar {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   padding: 8px;
   background: #0b1220;
   border-bottom: 1px solid #1e3a5f;
-  z-index: 10;
 }
 
 button, select {
   background: #111c2f;
   color: #e5e7eb;
   border: 1px solid #1e40af;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
 }
 
-button:hover {
-  background: #1e3a8a;
-}
-
 svg {
   flex: 1;
-  width: 100%;
-  height: 100%;
   background: #0b1220;
-  cursor: default;
+}
+
+/* ===== NODE LABEL ===== */
+.node-label {
+  fill: #e5e7eb;
+  font-size: 11px;
+  text-anchor: middle;
+  pointer-events: none;
 }
 
 /* ===== TEXT BOX ===== */
@@ -93,10 +67,9 @@ svg {
   background: #f8fafc;
   color: #020617;
   border-radius: 6px;
-  padding: 6px;
-  position: relative;
-  min-width: 120px;
-  box-shadow: 0 0 0 1px #1e40af;
+  padding: 4px;
+  min-width: 40px;
+  font-size: 12px;
 }
 
 .textbox textarea {
@@ -104,92 +77,67 @@ svg {
   resize: none;
   outline: none;
   font-size: 12px;
-  width: 100%;
-}
-
-.textbox .close {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  background: #1d4ed8;
-  color: white;
-  border-radius: 50%;
-  width: 18px;
-  height: 18px;
-  font-size: 12px;
-  text-align: center;
-  line-height: 18px;
-  cursor: pointer;
+  width: auto;
+  min-width: 40px;
+  overflow: hidden;
 }
 </style>
 </head>
 
 <body>
 
-<div id="sidebar">
-  <h3>Saved Diagrams</h3>
-  <div id="savedList"></div>
-</div>
+<div id="sidebar"></div>
 
 <div id="main">
   <div id="toolbar">
     <select id="nodeType"></select>
+    <select id="relationType">
+      <option value="supplier">Supplier</option>
+      <option value="owner">Owner</option>
+      <option value="alias">Alias</option>
+      <option value="transit">Transit</option>
+      <option value="payment">Payment</option>
+    </select>
     <button id="addNode">Add Node</button>
     <button id="drawArrow">Draw Arrow</button>
     <button id="addText">Add Text</button>
-    <button id="saveDiagram">Save Diagram</button>
-    <button id="exportPNG">Export PNG</button>
+    <button id="exportPDF">Export Case PDF</button>
   </div>
-
   <svg id="canvas"></svg>
 </div>
 
 <script>
-/* ===== SETUP ===== */
 const svg = d3.select("#canvas");
-const width = window.innerWidth;
-const height = window.innerHeight;
+const gridSize = 20;
 
 const nodes = [];
 const links = [];
-
 let arrowMode = false;
 let arrowSource = null;
 
-/* ===== ICON REGISTRY ===== */
+/* ===== FULL ICON REGISTRY (ALL 32) ===== */
 const ICON_REGISTRY = [
-  { type:"Company", icon:"icons/building.png" },
-  { type:"Person (Male)", icon:"icons/bussiness-man.png" },
-  { type:"Person (Female)", icon:"icons/girl.png" },
-  { type:"Warehouse", icon:"icons/warehouse.png" },
-  { type:"Factory", icon:"icons/factory.png" },
-  { type:"Cargo Vessel", icon:"icons/cargo-vessel.png" },
-  { type:"Delivery Truck", icon:"icons/delivery-truck.png" },
-  { type:"Product", icon:"icons/products.png" },
-  { type:"Email", icon:"icons/email.png" },
-  { type:"Website", icon:"icons/laptop.png" },
-  { type:"Warning", icon:"icons/warning.png" }
-];
+  "Air Freight","Aircraft Carrier","Company","Office Building",
+  "Person (Male)","Person (Female)","Warehouse","Factory",
+  "Cargo Vessel","Delivery Truck","Exporter","Product",
+  "Online Listing","Email","Phone","Website",
+  "Facebook","Instagram","LinkedIn","TikTok","Twitter","YouTube",
+  "Location Pin","Address","Earth / Country","Warning","Danger"
+].map(t => ({ type:t, icon:`icons/${t.toLowerCase().replace(/[^a-z]/g,"-")}.png` }));
 
 const ICONS = {};
 const nodeTypeSelect = document.getElementById("nodeType");
-
-ICON_REGISTRY.forEach(d => {
-  ICONS[d.type] = d.icon;
-  const opt = document.createElement("option");
-  opt.value = d.type;
-  opt.textContent = d.type;
-  nodeTypeSelect.appendChild(opt);
+ICON_REGISTRY.forEach(d=>{
+  ICONS[d.type]=d.icon;
+  const o=document.createElement("option");
+  o.value=d.type; o.textContent=d.type;
+  nodeTypeSelect.appendChild(o);
 });
 
 /* ===== ARROW MARKER ===== */
-svg.append("defs")
-  .append("marker")
-  .attr("id","arrow")
-  .attr("viewBox","0 -5 10 10")
-  .attr("refX",24)
-  .attr("markerWidth",6)
-  .attr("markerHeight",6)
+svg.append("defs").append("marker")
+  .attr("id","arrow").attr("viewBox","0 -5 10 10")
+  .attr("refX",24).attr("markerWidth",6).attr("markerHeight",6)
   .attr("orient","auto")
   .append("path")
   .attr("d","M0,-5L10,0L0,5")
@@ -208,40 +156,63 @@ function render() {
     .attr("y1",d=>d.source.y)
     .attr("x2",d=>d.target.x)
     .attr("y2",d=>d.target.y)
-    .attr("stroke","#60a5fa")
-    .attr("stroke-width",1.5)
+    .attr("stroke",d=>({
+      supplier:"#60a5fa",
+      owner:"#22c55e",
+      alias:"#f59e0b",
+      transit:"#a78bfa",
+      payment:"#ef4444"
+    })[d.type])
+    .attr("stroke-dasharray",d=>d.type==="alias"?"4,2":null)
     .attr("marker-end","url(#arrow)");
 
-  const node = nodeLayer.selectAll("g")
-    .data(nodes,d=>d.id);
+  const node = nodeLayer.selectAll("g").data(nodes,d=>d.id);
 
   const enter = node.enter().append("g")
-    .attr("transform",d=>`translate(${d.x},${d.y})`)
-    .style("cursor","pointer")
-    .call(d3.drag().on("drag",(e,d)=>{
-      d.x = e.x;
-      d.y = e.y;
-      render();
-    }))
+    .call(d3.drag()
+      .on("drag",(e,d)=>{
+        d.x=e.x; d.y=e.y; render();
+      })
+      .on("end",(e,d)=>{
+        d.x=Math.round(d.x/gridSize)*gridSize;
+        d.y=Math.round(d.y/gridSize)*gridSize;
+        render();
+      }))
     .on("click",(e,d)=>{
-      e.stopPropagation();
       if(!arrowMode) return;
-      if(!arrowSource) {
-        arrowSource = d;
-      } else {
-        links.push({ source: arrowSource, target: d });
-        arrowMode = false;
-        arrowSource = null;
+      if(!arrowSource) arrowSource=d;
+      else {
+        links.push({
+          source:arrowSource,
+          target:d,
+          type:document.getElementById("relationType").value
+        });
+        arrowMode=false; arrowSource=null;
         render();
       }
+    })
+    .on("contextmenu",(e,d)=>{
+      e.preventDefault();
+      nodes.splice(nodes.indexOf(d),1);
+      for(let i=links.length-1;i>=0;i--){
+        if(links[i].source===d||links[i].target===d) links.splice(i,1);
+      }
+      render();
     });
 
   enter.append("image")
     .attr("href",d=>ICONS[d.type])
-    .attr("width",36)
-    .attr("height",36)
-    .attr("x",-18)
-    .attr("y",-18);
+    .attr("width",36).attr("height",36)
+    .attr("x",-18).attr("y",-18);
+
+  enter.append("text")
+    .attr("class","node-label")
+    .attr("y",28)
+    .text(d=>d.label||"")
+    .on("dblclick",(e,d)=>{
+      const label=prompt("Node label",d.label||"");
+      if(label!==null){ d.label=label; render(); }
+    });
 
   node.merge(enter)
     .attr("transform",d=>`translate(${d.x},${d.y})`);
@@ -249,103 +220,48 @@ function render() {
   node.exit().remove();
 }
 
-/* ===== BUTTON ACTIONS ===== */
-document.getElementById("addNode").onclick = () => {
+/* ===== BUTTONS ===== */
+document.getElementById("addNode").onclick=()=>{
   nodes.push({
-    id: crypto.randomUUID(),
-    type: nodeTypeSelect.value,
-    x: 200 + Math.random() * 400,
-    y: 150 + Math.random() * 300
+    id:crypto.randomUUID(),
+    type:nodeTypeSelect.value,
+    x:200+Math.random()*300,
+    y:200+Math.random()*200,
+    label:""
   });
   render();
 };
 
-document.getElementById("drawArrow").onclick = () => {
-  arrowMode = true;
-  arrowSource = null;
+document.getElementById("drawArrow").onclick=()=>{
+  arrowMode=true;
+  arrowSource=null;
 };
 
-document.getElementById("addText").onclick = () => {
-  svg.on("click.text",(event)=>{
-    const [x,y] = d3.pointer(event);
-    const fo = textLayer.append("foreignObject")
-      .attr("x",x)
-      .attr("y",y)
-      .attr("width",220)
-      .attr("height",100)
-      .call(d3.drag().on("drag",(e)=>{
-        fo.attr("x",e.x).attr("y",e.y);
-      }));
+document.getElementById("addText").onclick=()=>{
+  svg.on("click.text",(e)=>{
+    const [x,y]=d3.pointer(e);
+    const fo=textLayer.append("foreignObject")
+      .attr("x",x).attr("y",y)
+      .attr("width",60).attr("height",30);
 
-    const box = fo.append("xhtml:div").attr("class","textbox");
-    box.append("div").attr("class","close").text("×")
-      .on("click",()=>fo.remove());
-    box.append("textarea").attr("placeholder","Notes…");
+    const ta=fo.append("xhtml:div").attr("class","textbox")
+      .append("textarea")
+      .on("input",function(){
+        this.style.width=(this.value.length+1)+"ch";
+        this.style.height="auto";
+        this.style.height=this.scrollHeight+"px";
+      });
 
     svg.on("click.text",null);
   });
 };
 
-/* ===== SAVE / LOAD ===== */
-function refreshSaved() {
-  const list = document.getElementById("savedList");
-  list.innerHTML = "";
-  Object.keys(localStorage)
-    .filter(k=>k.startsWith("diagram-"))
-    .forEach(k=>{
-      const div = document.createElement("div");
-      div.className="saved-item";
-      div.innerHTML=`${k.replace("diagram-","")} <button>x</button>`;
-      div.onclick=()=>loadDiagram(k);
-      div.querySelector("button").onclick=(e)=>{
-        e.stopPropagation();
-        localStorage.removeItem(k);
-        refreshSaved();
-      };
-      list.appendChild(div);
-    });
-}
-
-function saveDiagram() {
-  const name = prompt("Diagram name?");
-  if(!name) return;
-  localStorage.setItem("diagram-"+name,JSON.stringify({nodes,links}));
-  refreshSaved();
-}
-
-function loadDiagram(key) {
-  const data = JSON.parse(localStorage.getItem(key));
-  nodes.length = 0;
-  links.length = 0;
-  data.nodes.forEach(n=>nodes.push(n));
-  data.links.forEach(l=>{
-    links.push({
-      source: nodes.find(n=>n.id===l.source.id),
-      target: nodes.find(n=>n.id===l.target.id)
-    });
-  });
-  render();
-}
-
-document.getElementById("saveDiagram").onclick = saveDiagram;
-refreshSaved();
-
-/* ===== EXPORT ===== */
-document.getElementById("exportPNG").onclick = () => {
-  const svgData = new XMLSerializer().serializeToString(svg.node());
-  const canvas = document.createElement("canvas");
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight;
-  const ctx = canvas.getContext("2d");
-  const img = new Image();
-  img.onload = () => {
-    ctx.drawImage(img,0,0);
-    const a = document.createElement("a");
-    a.download = "diagram.png";
-    a.href = canvas.toDataURL("image/png");
-    a.click();
-  };
-  img.src = "data:image/svg+xml;base64," + btoa(svgData);
+/* ===== EXPORT PDF ===== */
+document.getElementById("exportPDF").onclick=()=>{
+  const w=window.open("");
+  w.document.write("<style>body{margin:0}</style>");
+  w.document.write(svg.node().outerHTML);
+  w.print();
 };
 </script>
 
