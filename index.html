@@ -163,31 +163,59 @@ function render(){
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
       if(arrowMode){ if(!arrowSource) arrowSource=d; else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
 
-  nodeEnter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  nodeEnter.append("foreignObject").attr("x",-40).attr("y",30).attr("width",80).attr("height",20)
+  nodeEnter.append("image")
+    .attr("href", d=>ICONS[d.type]||DEFAULT_ICON)
+    .attr("width",36)
+    .attr("height",36)
+    .attr("x",-18)
+    .attr("y",-18);
+
+  nodeEnter.append("foreignObject")
+    .attr("x",-40).attr("y",30).attr("width",80).attr("height",24)
     .append("xhtml:div")
     .attr("contenteditable","true")
     .style("text-align","center")
     .style("color","#000")
     .style("font-size","12px")
-    .text(d=>d.label||"Node")
-    .on("input",(e,d)=>{ d.label=e.target.textContent; });
+    .style("cursor","text")
+    .text(d => d.label||"Node")
+    .on("input",function(e,d){ d.label=this.textContent; });
 
   node.merge(nodeEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
 
-  // TEXTS
+  // TEXT BOXES
   const tx=textLayer.selectAll("foreignObject").data(texts,d=>d.id);
   const txEnter=tx.enter().append("foreignObject")
-    .attr("x",d=>d.x).attr("y",d=>d.y).attr("width",60).attr("height",30)
-    .call(d3.drag().on("drag",(e,d)=>{ d3.select(e.sourceEvent.target.parentNode).attr("x",e.x).attr("y",e.y); d.x=e.x; d.y=e.y; }))
+    .attr("x",d=>d.x)
+    .attr("y",d=>d.y)
+    .attr("width",100)
+    .attr("height",24)
+    .call(d3.drag().on("drag",(e,d)=>{
+      d.x=e.x; d.y=e.y;
+      d3.select(e.sourceEvent.target.parentNode).attr("x",d.x).attr("y",d.y);
+    }))
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
 
-  txEnter.append("xhtml:div").attr("class","textbox").append("textarea")
-    .on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; })
+  txEnter.append("xhtml:div")
+    .attr("class","textbox")
+    .append("textarea")
+    .style("background","transparent")
+    .style("color","#000")
+    .style("border","none")
+    .style("resize","none")
+    .style("outline","none")
+    .style("font-size","12px")
+    .on("input",function(e,d){
+      this.style.width=(this.value.length+1)+"ch";
+      this.style.height="auto";
+      this.style.height=this.scrollHeight+"px";
+      d.text=this.value;
+    })
     .text(d=>d.text||"");
 
-  tx.merge(txEnter); tx.exit().remove();
+  tx.merge(txEnter);
+  tx.exit().remove();
 }
 
 // ===== BUTTONS =====
@@ -263,6 +291,5 @@ document.addEventListener("keydown",(e)=>{
   }
 });
 </script>
-
 </body>
 </html>
