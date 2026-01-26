@@ -23,8 +23,8 @@ html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
 #sidebar h3{font-size:12px;color:#0073e6;margin-bottom:6px;}
 .saved-item{background:#e8e8e8;padding:6px;border-radius:6px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;cursor:pointer;}
 .saved-item button{background:#0073e6;border:none;color:white;border-radius:4px;cursor:pointer;}
-.textbox textarea{background:transparent;color:#000;border:none;resize:none;outline:none;font-size:12px;width:auto;min-width:40px;}
-.node-label{font-size:12px;text-anchor:middle;cursor:text;}
+.node-text textarea{background:transparent;color:#000;border:none;resize:none;outline:none;font-size:12px;width:auto;min-width:40px;}
+.node-label textarea{background:transparent;color:#000;border:none;resize:none;outline:none;font-size:12px;width:auto;text-align:center;}
 .selected{stroke:#0073e6;stroke-width:2;}
 </style>
 </head>
@@ -91,7 +91,7 @@ document.getElementById("changePassBtn").onclick=()=>{
 
 // ===== VARIABLES =====
 const svg=d3.select("#canvas");
-let nodes=[],links=[],texts=[];
+let nodes=[],links=[];
 let historyStack=[];
 let arrowMode=false,arrowSource=null;
 let selectedElement=null;
@@ -129,11 +129,11 @@ svg.append("defs").append("marker")
   .attr("orient","auto")
   .append("path").attr("d","M0,-5L10,0L0,5").attr("fill","#0073e6");
 
-const linkLayer=svg.append("g"), nodeLayer=svg.append("g"), textLayer=svg.append("g");
+const linkLayer=svg.append("g"), nodeLayer=svg.append("g");
 
 // ===== HISTORY =====
 function saveHistory(){ 
-  historyStack.push(JSON.stringify({nodes,links,texts})); 
+  historyStack.push(JSON.stringify({nodes,links})); 
   if(historyStack.length>20) historyStack.shift(); 
 }
 
@@ -155,7 +155,11 @@ function render(){
   const nodeEnter=node.enter().append("g")
     .attr("cursor","pointer")
     .call(d3.drag()
-      .on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; render(); })
+      .on("drag",(e,d)=>{ 
+        d.x=e.x; d.y=e.y; 
+        if(d.texts) d.texts.forEach(t=>{ t.x += e.dx; t.y += e.dy; });
+        render(); 
+      })
       .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
       if(arrowMode){ 
@@ -179,43 +183,56 @@ function render(){
       this.style.height="auto"; this.style.height=this.scrollHeight+"px"; 
     });
 
+  // Render node-attached texts
+  nodeEnter.each(function(d){
+    if(!d.texts) d.texts=[];
+    const group=d3.select(this);
+    const textSel=group.selectAll(".node-text").data(d.texts, t=>t.id);
+    const textEnter=textSel.enter().append("foreignObject")
+      .attr("class","node-text")
+      .attr("x",t=>t.x).attr("y",t=>t.y)
+      .attr("width",120).attr("height",30)
+      .call(d3.drag()
+        .on("drag",(e,t)=>{ t.x=e.x; t.y=e.y; d3.select(e.sourceEvent.target.parentNode).attr("x",t.x).attr("y",t.y); })
+      )
+      .on("contextmenu",(e,t)=>{ e.preventDefault(); saveHistory(); d.texts.splice(d.texts.indexOf(t),1); render(); });
+
+    textEnter.append("xhtml:textarea")
+      .style("background","transparent").style("color","#000").style("border","none").style("resize","none").style("outline","none").style("font-size","12px")
+      .text(t=>t.text||"")
+      .on("input",function(e,t){ t.text=this.value; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; });
+  });
+
   node.merge(nodeEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
-
-  // --- TEXTS ---
-  const tx=textLayer.selectAll("foreignObject").data(texts,d=>d.id);
-  const txEnter=tx.enter().append("foreignObject")
-    .attr("x",d=>d.x).attr("y",d=>d.y)
-    .attr("width",120).attr("height",30)
-    .call(d3.drag().on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; d3.select(e.sourceEvent.target.parentNode).attr("x",d.x).attr("y",d.y); }))
-    .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
-
-  txEnter.append("xhtml:textarea")
-    .style("background","transparent").style("color","#000").style("border","none").style("resize","none").style("outline","none").style("font-size","12px")
-    .text(d=>d.text||"")
-    .on("input",function(e,d){ 
-      d.text=this.value; 
-      this.style.height="auto"; this.style.height=this.scrollHeight+"px"; 
-    });
-
-  tx.merge(txEnter); tx.exit().remove();
 }
 
 // ===== BUTTONS =====
-document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node"}); render(); };
+document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node",texts:[]}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
-document.getElementById("addText").onclick=()=>{ svg.on("click.text",(e)=>{ saveHistory(); const [x,y]=d3.pointer(e); texts.push({id:crypto.randomUUID(),x,y,text:""}); render(); svg.on("click.text",null); }); };
-document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; texts=h.texts; render(); } };
+document.getElementById("addText").onclick=()=>{
+  svg.on("click.text",(e)=>{
+    const [x,y]=d3.pointer(e);
+    const node = selectedElement; // attach new text to selected node
+    if(node){
+      saveHistory();
+      node.texts.push({id:crypto.randomUUID(),x:x-node.x,y:y-node.y,text:""});
+      render();
+    } else alert("Select a node to attach text!");
+    svg.on("click.text",null);
+  });
+};
+document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; render(); } };
 
 document.getElementById("newReportBtn").onclick=()=>{
   const name=prompt("New report name"); if(!name) return;
-  localStorage.setItem("diagram-"+name,JSON.stringify({nodes,links,texts,title:document.getElementById("reportTitle").value,logo:document.getElementById("logoPreview").src}));
-  nodes=[]; links=[]; texts=[]; document.getElementById("reportTitle").value=name; render(); refreshSaved();
+  localStorage.setItem("diagram-"+name,JSON.stringify({nodes,links,title:document.getElementById("reportTitle").value,logo:document.getElementById("logoPreview").src}));
+  nodes=[]; links=[]; document.getElementById("reportTitle").value=name; render(); refreshSaved();
 };
 
 document.getElementById("saveDiagram").onclick=()=>{
   const name=prompt("Diagram name?"); if(!name) return;
-  localStorage.setItem("diagram-"+name,JSON.stringify({nodes,links,texts,title:document.getElementById("reportTitle").value,logo:document.getElementById("logoPreview").src}));
+  localStorage.setItem("diagram-"+name,JSON.stringify({nodes,links,title:document.getElementById("reportTitle").value,logo:document.getElementById("logoPreview").src}));
   refreshSaved();
 };
 
@@ -244,7 +261,13 @@ function refreshSaved(){
   Object.keys(localStorage).filter(k=>k.startsWith("diagram-")).forEach(k=>{
     const div=document.createElement("div"); div.className="saved-item";
     div.innerHTML=`${k.replace("diagram-","")}<button>x</button>`;
-    div.onclick=()=>{ const d=JSON.parse(localStorage.getItem(k)); nodes=d.nodes||[]; links=d.links||[]; texts=d.texts||[]; document.getElementById("reportTitle").value=d.title||k; document.getElementById("logoPreview").src=d.logo||""; render(); };
+    div.onclick=()=>{ 
+      const d=JSON.parse(localStorage.getItem(k)); 
+      nodes=d.nodes||[]; links=d.links||[]; 
+      document.getElementById("reportTitle").value=d.title||k; 
+      document.getElementById("logoPreview").src=d.logo||""; 
+      render(); 
+    };
     div.querySelector("button").onclick=(e)=>{ e.stopPropagation(); localStorage.removeItem(k); refreshSaved(); };
     list.appendChild(div);
   });
