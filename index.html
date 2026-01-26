@@ -113,6 +113,9 @@ const ICONS={
 "Location Pin":"icons/location-pin.png","Address":"icons/pin.png",
 "Earth / Country":"icons/earth.png","Warning":"icons/warning.png",
 "Danger":"icons/danger.png"};
+"Building 1": "icons/building-1.png",
+"Building 2": "icons/building-2.png",
+"Store": "store.png",
 const DEFAULT_ICON="icons/default.png";
 const nodeTypeSelect=document.getElementById("nodeType");
 Object.keys(ICONS).forEach(k=>{ 
@@ -159,6 +162,14 @@ function render(){
         d.x=e.x; d.y=e.y; 
         if(d.texts) d.texts.forEach(t=>{ t.x += e.dx; t.y += e.dy; });
         render(); 
+        // 🔒 MINIMAL + SAFE: move attached texts with node
+document.querySelectorAll(`.node-text[data-node-id="${node.id}"]`)
+  .forEach(textEl => {
+      const x = parseFloat(textEl.getAttribute("x")) || 0;
+      const y = parseFloat(textEl.getAttribute("y")) || 0;
+      textEl.setAttribute("x", x + dx);
+      textEl.setAttribute("y", y + dy);
+  });
       })
       .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
@@ -210,16 +221,18 @@ function render(){
 // ===== BUTTONS =====
 document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node",texts:[]}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
-document.getElementById("addText").onclick=()=>{
-  svg.on("click.text",(e)=>{
-    const [x,y]=d3.pointer(e);
-    const node = selectedElement; // attach new text to selected node
-    if(node){
-      saveHistory();
-      node.texts.push({id:crypto.randomUUID(),x:x-node.x,y:y-node.y,text:""});
-      render();
-    } else alert("Select a node to attach text!");
-    svg.on("click.text",null);
+document.getElementById("addText").onclick = () => {
+  svg.on("click.text", (e) => {
+    saveHistory();
+    const [x, y] = d3.pointer(e);
+    texts.push({
+      id: crypto.randomUUID(),
+      x,
+      y,
+      text: ""
+    });
+    render();
+    svg.on("click.text", null);
   });
 };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; render(); } };
@@ -256,17 +269,29 @@ document.getElementById("logoInput").onchange=(e)=>{ const file=e.target.files[0
 document.getElementById("toggleSidebar").onclick=()=>{ const sb=document.getElementById("sidebar"); sb.style.display=sb.style.display==="flex"?"none":"flex"; };
 
 // ===== SAVED DIAGRAMS =====
+  function relinkLinks() {
+  const nodeMap = new Map(nodes.map(n => [n.id, n]));
+  links.forEach(l => {
+    l.source = nodeMap.get(l.source.id || l.source);
+    l.target = nodeMap.get(l.target.id || l.target);
+  });
+}
 function refreshSaved(){
   const list=document.getElementById("savedList"); list.innerHTML="";
   Object.keys(localStorage).filter(k=>k.startsWith("diagram-")).forEach(k=>{
     const div=document.createElement("div"); div.className="saved-item";
     div.innerHTML=`${k.replace("diagram-","")}<button>x</button>`;
     div.onclick=()=>{ 
-      const d=JSON.parse(localStorage.getItem(k)); 
-      nodes=d.nodes||[]; links=d.links||[]; 
-      document.getElementById("reportTitle").value=d.title||k; 
-      document.getElementById("logoPreview").src=d.logo||""; 
-      render(); 
+const d = JSON.parse(localStorage.getItem(k));
+nodes = d.nodes || [];
+links = d.links || [];
+texts = d.texts || [];
+
+relinkLinks();
+
+document.getElementById("reportTitle").value = d.title || k;
+document.getElementById("logoPreview").src = d.logo || "";
+render();
     };
     div.querySelector("button").onclick=(e)=>{ e.stopPropagation(); localStorage.removeItem(k); refreshSaved(); };
     list.appendChild(div);
