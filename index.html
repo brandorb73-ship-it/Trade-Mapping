@@ -152,7 +152,7 @@ function render(){
 
   // --- NODES ---
   const node=nodeLayer.selectAll("g").data(nodes,d=>d.id);
-  const nodeEnter = node.enter()
+ const nodeEnter = node.enter()
   .append("g")
   .attr("cursor", "pointer")
   .call(
@@ -161,7 +161,7 @@ function render(){
         d.x = e.x;
         d.y = e.y;
 
-        // 🔒 MINIMAL + SAFE: move text DOMs, not data
+        // move attached texts safely
         d3.selectAll(`.node-text[data-node-id="${d.id}"]`)
           .each(function () {
             const t = d3.select(this);
@@ -173,8 +173,12 @@ function render(){
 
         render();
       })
+      .on("end", (e, d) => {
+        d.x = Math.round(d.x / grid) * grid;
+        d.y = Math.round(d.y / grid) * grid;
+        render();
+      })
   );
-      .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
       if(arrowMode){ 
         if(!arrowSource) arrowSource=d; 
