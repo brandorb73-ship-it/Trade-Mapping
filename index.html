@@ -324,17 +324,11 @@ document.getElementById("addNode").onclick=()=>{
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 // ===== ADD TEXT TO ARROW =====
 document.getElementById("addText").onclick = () => {
-  if (!selectedElement || !links.includes(selectedElement)) {
-    alert("First click on an arrow to attach text");
+  if(!selectedElement || !links.includes(selectedElement)) {
+    alert("Click an arrow first to attach text!");
     return;
   }
-
-  saveHistory();
-
-  // Attach empty text object to the selected arrow
-  const link = selectedElement;
-  if (!link.text) link.text = { text: "", xOffset: 0, yOffset: 0 };
-
+  if(!selectedElement.text) selectedElement.text = { text:"", xOffset:0, yOffset:0 };
   render();
 };
 
