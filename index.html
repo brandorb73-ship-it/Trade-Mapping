@@ -91,7 +91,7 @@ document.getElementById("changePassBtn").onclick=()=>{
 
 // ===== VARIABLES =====
 const svg=d3.select("#canvas");
-let nodes=[],links=[];
+let nodes = [], links = [], texts = [];
 let historyStack=[];
 let arrowMode=false,arrowSource=null;
 let texts = [];
@@ -161,6 +161,15 @@ const nodeEnter = node.enter()
       .on("drag", (e, d) => {
         d.x = e.x;
         d.y = e.y;
+
+        // move attached texts
+        if (d.texts) {
+          d.texts.forEach(t => {
+            t.x += e.dx || 0;
+            t.y += e.dy || 0;
+          });
+        }
+
         render();
       })
       .on("end", (e, d) => {
@@ -172,11 +181,24 @@ const nodeEnter = node.enter()
   .on("click", (e, d) => {
     e.stopPropagation();
     selectedElement = d;
+
+    // --- arrow drawing logic ---
+    if (arrowMode) {
+      if (!arrowSource) arrowSource = d;
+      else {
+        saveHistory();
+        links.push({
+          source: arrowSource,
+          target: d,
+          type: document.getElementById("relationType").value,
+          color: document.getElementById("arrowColor").value
+        });
+        arrowMode = false;
+        arrowSource = null;
+        render();
+      }
+    }
   });
-      if(arrowMode){ 
-        if(!arrowSource) arrowSource=d; 
-        else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } 
-      } 
   nodeEnter.append("image")
     .attr("href", d=>ICONS[d.type]||DEFAULT_ICON)
     .attr("width",36).attr("height",36)
@@ -191,7 +213,46 @@ const nodeEnter = node.enter()
       d.label=this.value; 
       this.style.height="auto"; this.style.height=this.scrollHeight+"px"; 
     });
+// --- Render node-attached texts ---
+nodeEnter.each(function(d) {
+  const group = d3.select(this);
 
+  if (!d.texts) d.texts = [];
+
+  const textSel = group.selectAll(".node-text").data(d.texts, t => t.id);
+  const textEnter = textSel.enter().append("foreignObject")
+    .attr("class", "node-text")
+    .attr("x", t => t.x)
+    .attr("y", t => t.y)
+    .attr("width", 120)
+    .attr("height", 30)
+    .call(d3.drag()
+      .on("drag", (e, t) => {
+        t.x = e.x; t.y = e.y;
+        d3.select(e.sourceEvent.target.parentNode).attr("x", t.x).attr("y", t.y);
+      })
+    )
+    .on("contextmenu", (e, t) => {
+      e.preventDefault();
+      saveHistory();
+      d.texts.splice(d.texts.indexOf(t), 1);
+      render();
+    });
+
+  textEnter.append("xhtml:textarea")
+    .style("background", "transparent")
+    .style("color", "#000")
+    .style("border", "none")
+    .style("resize", "none")
+    .style("outline", "none")
+    .style("font-size", "12px")
+    .text(t => t.text || "")
+    .on("input", function(e, t) {
+      t.text = this.value;
+      this.style.height = "auto";
+      this.style.height = this.scrollHeight + "px";
+    });
+});
   // Render node-attached texts
   nodeEnter.each(function(d){
     if(!d.texts) d.texts=[];
@@ -220,10 +281,16 @@ const nodeEnter = node.enter()
 document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node",texts:[]}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 document.getElementById("addText").onclick = () => {
+  if (!selectedElement) {
+    alert("Select a node first to add text");
+    return;
+  }
+
   svg.on("click.text", (e) => {
     saveHistory();
     const [x, y] = d3.pointer(e);
-    texts.push({
+    if (!selectedElement.texts) selectedElement.texts = [];
+    selectedElement.texts.push({
       id: crypto.randomUUID(),
       x,
       y,
