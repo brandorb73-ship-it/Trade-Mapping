@@ -280,11 +280,12 @@ nodeEnter.each(function(d) {
 document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:"Node",texts:[]}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 document.getElementById("addText").onclick = () => {
-  if (!selectedElement) {
+  if (!selectedElement || !nodes.includes(selectedElement)) {
     alert("Select a node first to add text");
     return;
   }
 
+  // Temporary listener to add a text box where you click inside SVG
   svg.on("click.text", (e) => {
     saveHistory();
     const [x, y] = d3.pointer(e);
@@ -296,7 +297,7 @@ document.getElementById("addText").onclick = () => {
       text: ""
     });
     render();
-    svg.on("click.text", null);
+    svg.on("click.text", null); // remove listener after one click
   });
 };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; render(); } };
