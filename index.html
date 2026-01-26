@@ -8,27 +8,32 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
 <style>
-body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; background:#fff; color:#000; }
+html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; background:#fff; color:#000; }
 #loginScreen, #app { width:100%; height:100%; display:flex; justify-content:center; align-items:center; }
 #loginScreen { flex-direction:column; }
 #loginScreen input { padding:6px 10px; margin:5px 0; border-radius:6px; border:1px solid #ccc; font-size:14px; color:#000; background:#fff; }
-#app { display:none; flex-direction:column; height:100vh; }
-#header { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f0f0f0; border-bottom:1px solid #ccc; }
-#header input { background:transparent; color:#000; border:none; font-size:16px; font-weight:bold; }
+#app { display:none; flex-direction:column; height:100vh; position:relative; }
+
+#header { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f0f0f0; border-bottom:1px solid #ccc; z-index:10; }
+#header input { background:transparent; color:#000; border:none; font-size:16px; font-weight:bold; width:300px; }
 #header img { max-height:36px; }
-#toolbar { display:flex; gap:6px; padding:8px; background:#f0f0f0; border-bottom:1px solid #ccc; flex-wrap:wrap; }
+
+#toolbar { display:flex; gap:6px; padding:8px; background:#f0f0f0; border-bottom:1px solid #ccc; flex-wrap:wrap; z-index:10; }
 #toolbar button, #toolbar select, #toolbar input[type=color] { background:#e0e0e0; color:#000; border:1px solid #999; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
-#main { display:flex; flex:1; position:relative; }
-#sidebar { width:220px; background:#f8f8f8; border-right:1px solid #ccc; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:10; overflow-y:auto; }
+
+#main { flex:1; position:relative; overflow:hidden; }
+
+#sidebar { width:220px; background:#f8f8f8; border-right:1px solid #ccc; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:20; overflow-y:auto; box-shadow:2px 0 5px rgba(0,0,0,0.1);}
 #sidebar h3 { font-size:12px; color:#0073e6; margin-bottom:6px; }
 .saved-item { background:#e8e8e8; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
 .saved-item button { background:#0073e6; border:none; color:white; border-radius:4px; cursor:pointer; }
-#canvas { flex:1; width:100%; height:100%; cursor:default; }
+
+#canvas { position:absolute; top:0; left:0; right:0; bottom:0; cursor:default; }
+
 .node-label { fill:#000; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
 .textbox { background:transparent; color:#000; padding:2px; border:none; font-size:12px; }
 .textbox textarea { background:transparent; color:#000; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
-.tab-btn { background:#e0e0e0; color:#0073e6; border:none; padding:4px 8px; margin-right:4px; cursor:pointer; border-radius:4px; font-size:12px; }
-.tab-btn.active { background:#0073e6; color:#fff; }
+
 .selected { stroke:#0073e6; stroke-width:2; }
 </style>
 </head>
@@ -56,8 +61,7 @@ body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
 
   <!-- Toolbar -->
   <div id="toolbar">
-    <button class="tab-btn active" id="diagramTab">Diagram</button>
-    <button class="tab-btn" id="savedTab">Saved Reports</button>
+    <button id="toggleSidebar">Saved Reports</button>
     <select id="nodeType"></select>
     <select id="relationType">
       <option value="supplier">Supplier</option>
@@ -181,7 +185,6 @@ function render(){
   tx.merge(txEnter); tx.exit().remove();
 }
 
-// Update arrows connected to a node
 function updateLinks(node){ links.forEach(l=>{}); }
 
 // ===== BUTTONS =====
@@ -213,9 +216,11 @@ document.getElementById("exportPDF").onclick=async()=>{
 };
 document.getElementById("logoInput").onchange=(e)=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=function(ev){ document.getElementById("logoPreview").src=ev.target.result; }; reader.readAsDataURL(file); };
 
-// ===== SIDEBAR TAB =====
-document.getElementById("diagramTab").onclick=()=>{ document.getElementById("sidebar").style.display="none"; document.getElementById("diagramTab").classList.add("active"); document.getElementById("savedTab").classList.remove("active"); };
-document.getElementById("savedTab").onclick=()=>{ document.getElementById("sidebar").style.display="flex"; document.getElementById("savedTab").classList.add("active"); document.getElementById("diagramTab").classList.remove("active"); };
+// ===== SIDEBAR TOGGLE =====
+document.getElementById("toggleSidebar").onclick=()=>{
+  const sb=document.getElementById("sidebar");
+  sb.style.display=sb.style.display==="flex"?"none":"flex";
+};
 
 // ===== SAVED DIAGRAMS =====
 function refreshSaved(){
@@ -251,7 +256,6 @@ document.addEventListener("keydown",(e)=>{
     }
   }
 });
-
 </script>
 
 </body>
