@@ -141,19 +141,25 @@ function saveHistory(){
 }
 
 // ===== RENDER =====
+// ===== RENDER LINKS WITH ATTACHED TEXT =====
 function renderLinks() {
-  const linkG = linkLayer.selectAll("g.link-group").data(links, d => d.id || (d.id = crypto.randomUUID()))
+  const linkG = linkLayer.selectAll("g.link-group")
+    .data(links, d => d.id || (d.id = crypto.randomUUID()))
     .join(
-      enter => {
+      function(enter) {
         const g = enter.append("g").classed("link-group", true);
 
-        // Arrow line
+        // arrow line
         g.append("line")
           .attr("stroke-width", 1.6)
           .attr("marker-end", "url(#arrow)")
-          .on("click", (e, d) => { e.stopPropagation(); selectedElement = d; render(); });
+          .on("click", function(e, d) {
+            e.stopPropagation();
+            selectedElement = d;
+            render();
+          });
 
-        // Editable text (invisible box)
+        // editable text attached to arrow
         g.append("foreignObject")
           .attr("class", "link-text")
           .attr("width", 150)
@@ -165,9 +171,8 @@ function renderLinks() {
           .style("outline", "none")
           .style("font-size", "12px")
           .style("text-align", "center")
-          .text(d => d.text?.text || "")
           .call(d3.drag()
-            .on("drag", (e, d) => {
+            .on("drag", function(e, d) {
               if (!d.text) return;
               d.text.xOffset = (d.text.xOffset || 0) + e.dx;
               d.text.yOffset = (d.text.yOffset || 0) + e.dy;
@@ -181,14 +186,13 @@ function renderLinks() {
 
         return g;
       },
-      update => update
+      function(update) { return update; }
     );
 
-  // Position line and attached text
-  linkG.each(function(d){
+  // position lines and text
+  linkG.each(function(d) {
     const g = d3.select(this);
 
-    // Position line
     g.select("line")
       .attr("x1", d.source.x)
       .attr("y1", d.source.y)
@@ -196,50 +200,59 @@ function renderLinks() {
       .attr("y2", d.target.y)
       .attr("stroke", d.color || "#0073e6");
 
-    // Position attached text
-    if (d.text) {
+    if(d.text){
       const midX = (d.source.x + d.target.x)/2 + (d.text.xOffset || 0);
-      const midY = (d.source.y + d.target.y)/2 + (d.text.yOff
+      const midY = (d.source.y + d.target.y)/2 + (d.text.yOffset || 0);
+      g.select(".link-text")
+        .attr("x", midX)
+        .attr("y", midY);
+      g.select(".link-text textarea").text(d.text.text || "");
+    }
+  });
+}
 
-  // --- NODES ---
-  const node = nodeLayer.selectAll("g.node").data(nodes, d => d.id);
-  const nodeEnter = node.enter().append("g")
-    .classed("node", true)
+// ===== RENDER NODES =====
+function render() {
+  renderLinks(); // first render all links with attached text
+
+  const node = nodeLayer.selectAll("g.node").data(nodes, d=>d.id);
+  const nodeEnter = node.enter().append("g").classed("node", true)
     .attr("cursor", "pointer")
-    .call(
-      d3.drag()
-        .on("drag", (e,d) => { d.x = e.x; d.y = e.y; render(); })
-        .on("end", (e,d) => { d.x = Math.round(d.x/grid)*grid; d.y = Math.round(d.y/grid)*grid; render(); })
+    .call(d3.drag()
+      .on("drag", (e, d) => { d.x = e.x; d.y = e.y; render(); })
+      .on("end", (e, d) => { d.x = Math.round(d.x/grid)*grid; d.y = Math.round(d.y/grid)*grid; render(); })
     )
-    .on("click", (e,d) => {
-      e.stopPropagation();
-      selectedElement = d;
+    .on("click", (e, d) => {
+      e.stopPropagation(); selectedElement = d;
+
       if(arrowMode){
         if(!arrowSource) arrowSource = d;
         else {
           saveHistory();
           links.push({
+            id: crypto.randomUUID(),
             source: arrowSource,
             target: d,
             type: document.getElementById("relationType").value,
-            color: document.getElementById("arrowColor").value
+            color: document.getElementById("arrowColor").value,
+            text: { text:"", xOffset:0, yOffset:0 }
           });
-          arrowMode = false;
-          arrowSource = null;
+          arrowMode = false; arrowSource = null;
           render();
         }
       }
     });
 
-  // append node image
+  // append icon
   nodeEnter.append("image")
     .attr("href", d => ICONS[d.type] || DEFAULT_ICON)
     .attr("width", 36).attr("height", 36)
     .attr("x", -18).attr("y", -18);
 
-  // append node label
+  // append editable label below icon
   nodeEnter.append("foreignObject")
-    .attr("x", -50).attr("y", 30).attr("width", 100).attr("height", 30)
+    .attr("x", -50).attr("y", 30)
+    .attr("width", 100).attr("height", 30)
     .append("xhtml:textarea")
     .style("background", "transparent")
     .style("border", "none")
@@ -248,11 +261,14 @@ function renderLinks() {
     .style("font-size", "12px")
     .style("text-align", "center")
     .text(d => d.label || "Node")
-    .on("input", function(e,d){ d.label = this.value; });
+    .on("input", function(e, d) {
+      d.label = this.value;
+      this.style.height = "auto";
+      this.style.height = this.scrollHeight + "px";
+    });
 
-  // merge & set transform
   node.merge(nodeEnter)
-      .attr("transform", d => `translate(${d.x},${d.y})`);
+    .attr("transform", d => `translate(${d.x},${d.y})`);
 
   node.exit().remove();
 }
