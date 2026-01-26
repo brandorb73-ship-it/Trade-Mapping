@@ -22,26 +22,36 @@ html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
 
 #toolbar button, #toolbar select, #toolbar input[type=color] { background:#e0e0e0; color:#000; border:1px solid #999; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
 
-#main { flex:1; display:flex; flex-direction:row; position:relative; overflow:hidden; }
+#main { flex:1; position:relative; display:flex; overflow:hidden; }
 
-#sidebar { width:220px; background:#f8f8f8; border-right:1px solid #ccc; padding:6px; display:flex; flex-direction:column; position:relative; z-index:5; overflow-y:auto; box-shadow:2px 0 5px rgba(0,0,0,0.1); display:none; }
+#canvas { width:100%; height:100%; background:#fff; }
+
+#sidebar {
+  position:absolute;
+  top:0; left:0; bottom:0;
+  width:220px;
+  background:#f8f8f8;
+  border-right:1px solid #ccc;
+  padding:6px;
+  display:none;
+  flex-direction:column;
+  z-index:20;
+  overflow-y:auto;
+  box-shadow:2px 0 5px rgba(0,0,0,0.1);
+}
 #sidebar h3 { font-size:12px; color:#0073e6; margin-bottom:6px; }
 .saved-item { background:#e8e8e8; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
 .saved-item button { background:#0073e6; border:none; color:white; border-radius:4px; cursor:pointer; }
 
-#canvas { flex:1; background:#fff; cursor:default; }
-
 .node-label { fill:#000; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
 .textbox { background:transparent; color:#000; padding:2px; border:none; font-size:12px; }
 .textbox textarea { background:transparent; color:#000; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
-
 .selected { stroke:#0073e6; stroke-width:2; }
 </style>
 </head>
 
 <body>
 
-<!-- LOGIN SCREEN -->
 <div id="loginScreen">
   <h2>Login</h2>
   <input type="password" id="passwordInput" placeholder="Enter password"/>
@@ -49,9 +59,7 @@ html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
   <button id="changePassBtn">Change Password</button>
 </div>
 
-<!-- APP -->
 <div id="app">
-  <!-- Header -->
   <div id="header">
     <input type="text" id="reportTitle" value="New Report"/>
     <div>
@@ -60,7 +68,6 @@ html, body { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
     </div>
   </div>
 
-  <!-- Toolbar -->
   <div id="toolbar">
     <button id="toggleSidebar">Saved Reports</button>
     <select id="nodeType"></select>
@@ -112,7 +119,7 @@ let historyStack=[];
 let arrowMode=false,arrowSource=null;
 let selectedElement=null;
 
-// ===== ICONS MAPPING =====
+// ===== ICONS =====
 const ICONS={
 "Air Freight":"icons/air-freight.png","Aircraft Carrier":"icons/aircraft-carrier.png",
 "Company":"icons/building.png","Office Building":"icons/office-building.png",
@@ -129,6 +136,7 @@ const ICONS={
 "Earth / Country":"icons/earth.png","Warning":"icons/warning.png",
 "Danger":"icons/danger.png"};
 const DEFAULT_ICON="icons/default.png";
+
 const nodeTypeSelect=document.getElementById("nodeType");
 Object.keys(ICONS).forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; nodeTypeSelect.appendChild(o); });
 
@@ -172,7 +180,13 @@ function render(){
       if(arrowMode){ if(!arrowSource) arrowSource=d; else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
 
   nodeEnter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  nodeEnter.append("text").attr("class","node-label").attr("y",30).attr("text-anchor","middle").attr("contenteditable","true").text(d=>d.label).on("input",(e,d)=>{ d.label=e.target.textContent; });
+  nodeEnter.append("text")
+    .attr("class","node-label")
+    .attr("y",30)
+    .attr("text-anchor","middle")
+    .attr("contenteditable","true")
+    .text(d=>d.label||"Node")
+    .on("input",(e,d)=>{ d.label=e.target.textContent; });
 
   node.merge(nodeEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
@@ -184,7 +198,9 @@ function render(){
     .call(d3.drag().on("drag",(e,d)=>{ d3.select(e.sourceEvent.target.parentNode).attr("x",e.x).attr("y",e.y); d.x=e.x; d.y=e.y; }))
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
 
-  txEnter.append("xhtml:div").attr("class","textbox").append("textarea").on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; }).text(d=>d.text||"");
+  txEnter.append("xhtml:div").attr("class","textbox").append("textarea")
+    .on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; })
+    .text(d=>d.text||"");
 
   tx.merge(txEnter); tx.exit().remove();
 }
