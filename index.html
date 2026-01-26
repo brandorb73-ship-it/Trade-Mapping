@@ -16,96 +16,25 @@ body {
   overflow: hidden;
 }
 
-/* ===== SIDEBAR ===== */
 #sidebar {
   width: 260px;
   background: #0b1220;
   border-right: 1px solid #1e3a5f;
   padding: 10px;
 }
+#sidebar h3 { font-size: 12px; color: #93c5fd; }
+.saved-item { background:#111c2f; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
+.saved-item button { background:#1e40af; border:none; color:white; border-radius:4px; cursor:pointer; }
 
-#sidebar h3 {
-  font-size: 12px;
-  color: #93c5fd;
-}
-
-.saved-item {
-  background: #111c2f;
-  padding: 6px;
-  border-radius: 6px;
-  margin-bottom: 6px;
-  font-size: 12px;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-}
-
-.saved-item button {
-  background: #1e40af;
-  border: none;
-  color: white;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-/* ===== MAIN ===== */
-#main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-#toolbar {
-  display: flex;
-  gap: 6px;
-  padding: 8px;
-  background: #0b1220;
-  border-bottom: 1px solid #1e3a5f;
-}
-
-button, select {
-  background: #111c2f;
-  color: #e5e7eb;
-  border: 1px solid #1e40af;
-  padding: 6px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-svg {
-  flex: 1;
-  background: #0b1220;
-}
-
-/* ===== NODE LABEL ===== */
-.node-label {
-  fill: #e5e7eb;
-  font-size: 11px;
-  text-anchor: middle;
-}
-
-/* ===== TEXT BOX ===== */
-.textbox {
-  background: rgba(15,23,42,0.8);
-  color: #e5e7eb;
-  border: 1px solid #1e40af;
-  border-radius: 6px;
-  padding: 4px;
-}
-
-.textbox textarea {
-  background: transparent;
-  color: #e5e7eb;
-  border: none;
-  resize: none;
-  outline: none;
-  font-size: 12px;
-  min-width: 40px;
-}
+#main { flex:1; display:flex; flex-direction:column; }
+#toolbar { display:flex; gap:6px; padding:8px; background:#0b1220; border-bottom:1px solid #1e3a5f; }
+button, select { background:#111c2f; color:#e5e7eb; border:1px solid #1e40af; padding:6px 8px; border-radius:6px; font-size:12px; cursor:pointer; }
+svg { flex:1; background:#0b1220; }
+.node-label { fill:#e5e7eb; font-size:11px; text-anchor:middle; pointer-events:none; }
+.textbox { background:transparent; color:#e5e7eb; padding:2px; border:none; border-radius:0; font-size:12px; }
+.textbox textarea { background:transparent; color:#e5e7eb; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
 </style>
 </head>
-
 <body>
 
 <div id="sidebar">
@@ -139,80 +68,67 @@ const svg = d3.select("#canvas");
 const grid = 20;
 const nodes = [];
 const links = [];
+const texts = [];
 
 let arrowMode = false;
 let arrowSource = null;
 
-/* ===== ICONS (ALL 32) ===== */
+/* ===== ICONS (fixed / fallback) ===== */
 const ICON_REGISTRY = [
- "Air Freight","Aircraft Carrier","Company","Office Building",
- "Person (Male)","Person (Female)","Warehouse","Factory",
- "Cargo Vessel","Delivery Truck","Exporter","Product",
- "Online Listing","Email","Phone","Website",
- "Facebook","Instagram","LinkedIn","TikTok","Twitter","YouTube",
- "Location Pin","Address","Earth / Country","Warning","Danger"
-].map(t=>({
-  type:t,
-  icon:`icons/${t.toLowerCase().replace(/[^a-z]/g,"-")}.png`
-}));
+  "Air Freight","Aircraft Carrier","Company","Office Building",
+  "Person (Male)","Person (Female)","Warehouse","Factory",
+  "Cargo Vessel","Delivery Truck","Exporter","Product",
+  "Online Listing","Email","Phone","Website",
+  "Facebook","Instagram","LinkedIn","TikTok","Twitter","YouTube",
+  "Location Pin","Address","Earth / Country","Warning","Danger"
+];
 
 const ICONS = {};
+ICON_REGISTRY.forEach(t=>{
+  ICONS[t]=`icons/${t.toLowerCase().replace(/[^a-z]/g,"-")}.png`;
+});
+const DEFAULT_ICON="icons/default.png";
+
 const nodeTypeSelect = document.getElementById("nodeType");
 ICON_REGISTRY.forEach(d=>{
-  ICONS[d.type]=d.icon;
   const o=document.createElement("option");
-  o.value=d.type;
-  o.textContent=d.type;
+  o.value=d; o.textContent=d;
   nodeTypeSelect.appendChild(o);
 });
 
-/* ===== ARROW MARKER ===== */
+/* ===== ARROW ===== */
 svg.append("defs").append("marker")
-  .attr("id","arrow")
-  .attr("viewBox","0 -5 10 10")
-  .attr("refX",24)
-  .attr("markerWidth",6)
-  .attr("markerHeight",6)
+  .attr("id","arrow").attr("viewBox","0 -5 10 10")
+  .attr("refX",24).attr("markerWidth",6).attr("markerHeight",6)
   .attr("orient","auto")
   .append("path")
   .attr("d","M0,-5L10,0L0,5")
   .attr("fill","#3b82f6");
 
-const linkLayer = svg.append("g");
-const nodeLayer = svg.append("g");
-const textLayer = svg.append("g");
+const linkLayer=svg.append("g");
+const nodeLayer=svg.append("g");
+const textLayer=svg.append("g");
 
 /* ===== RENDER ===== */
 function render(){
+  // links
   linkLayer.selectAll("line")
     .data(links)
     .join("line")
-    .attr("x1",d=>d.source.x)
-    .attr("y1",d=>d.source.y)
-    .attr("x2",d=>d.target.x)
-    .attr("y2",d=>d.target.y)
+    .attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
+    .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y)
     .attr("stroke",d=>d.color)
     .attr("stroke-width",1.6)
     .attr("stroke-dasharray",d=>d.type==="alias"?"4,2":null)
     .attr("marker-end","url(#arrow)")
-    .on("contextmenu",(e,d)=>{
-      e.preventDefault();
-      links.splice(links.indexOf(d),1);
-      render();
-    });
+    .on("contextmenu", (e,d)=>{ e.preventDefault(); links.splice(links.indexOf(d),1); render(); });
 
+  // nodes
   const node=nodeLayer.selectAll("g").data(nodes,d=>d.id);
-
   const enter=node.enter().append("g")
     .call(d3.drag()
-      .on("drag",(e,d)=>{
-        d.x=e.x; d.y=e.y; render();
-      })
-      .on("end",(e,d)=>{
-        d.x=Math.round(d.x/grid)*grid;
-        d.y=Math.round(d.y/grid)*grid;
-        render();
-      }))
+      .on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; render(); })
+      .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
     .on("click",(e,d)=>{
       if(arrowMode){
         if(!arrowSource) arrowSource=d;
@@ -223,8 +139,7 @@ function render(){
             type:document.getElementById("relationType").value,
             color:document.getElementById("arrowColor").value
           });
-          arrowMode=false;
-          arrowSource=null;
+          arrowMode=false; arrowSource=null;
           render();
         }
       } else {
@@ -235,14 +150,12 @@ function render(){
     .on("contextmenu",(e,d)=>{
       e.preventDefault();
       nodes.splice(nodes.indexOf(d),1);
-      for(let i=links.length-1;i>=0;i--){
-        if(links[i].source===d||links[i].target===d) links.splice(i,1);
-      }
+      for(let i=links.length-1;i>=0;i--){ if(links[i].source===d||links[i].target===d) links.splice(i,1); }
       render();
     });
 
   enter.append("image")
-    .attr("href",d=>ICONS[d.type])
+    .attr("href",d=>ICONS[d.type]||DEFAULT_ICON)
     .attr("width",36).attr("height",36)
     .attr("x",-18).attr("y",-18);
 
@@ -251,44 +164,32 @@ function render(){
     .attr("y",30)
     .text(d=>d.label||"");
 
-  node.merge(enter)
-    .attr("transform",d=>`translate(${d.x},${d.y})`);
-
+  node.merge(enter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
+
+  // text boxes
+  textLayer.selectAll("foreignObject").call(d3.drag()
+    .on("drag",(e,d)=>{ d3.select(d).attr("x",e.x).attr("y",e.y); }));
 }
 
-/* ===== ACTIONS ===== */
+/* ===== BUTTONS ===== */
 document.getElementById("addNode").onclick=()=>{
-  nodes.push({
-    id:crypto.randomUUID(),
-    type:nodeTypeSelect.value,
-    x:200+Math.random()*300,
-    y:200+Math.random()*200,
-    label:""
-  });
+  nodes.push({id:crypto.randomUUID(), type:nodeTypeSelect.value, x:200+Math.random()*300, y:200+Math.random()*200, label:""});
   render();
 };
-
-document.getElementById("drawArrow").onclick=()=>{
-  arrowMode=true;
-  arrowSource=null;
-};
-
+document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
 document.getElementById("addText").onclick=()=>{
   svg.on("click.text",(e)=>{
     const [x,y]=d3.pointer(e);
     const fo=textLayer.append("foreignObject")
       .attr("x",x).attr("y",y)
-      .attr("width",60).attr("height",30);
+      .attr("width",60).attr("height",30)
+      .call(d3.drag().on("drag",(evt,d)=>{ d3.select(d).attr("x",evt.x).attr("y",evt.y); }));
 
     fo.append("xhtml:div")
       .attr("class","textbox")
       .append("textarea")
-      .on("input",function(){
-        this.style.width=(this.value.length+1)+"ch";
-        this.style.height="auto";
-        this.style.height=this.scrollHeight+"px";
-      });
+      .on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; });
 
     svg.on("click.text",null);
   });
@@ -296,55 +197,36 @@ document.getElementById("addText").onclick=()=>{
 
 /* ===== SAVE / LOAD ===== */
 function refreshSaved(){
-  const list=document.getElementById("savedList");
-  list.innerHTML="";
-  Object.keys(localStorage).filter(k=>k.startsWith("diagram-"))
-    .forEach(k=>{
-      const d=document.createElement("div");
-      d.className="saved-item";
-      d.innerHTML=`${k.replace("diagram-","")}<button>x</button>`;
-      d.onclick=()=>loadDiagram(k);
-      d.querySelector("button").onclick=e=>{
-        e.stopPropagation();
-        localStorage.removeItem(k);
-        refreshSaved();
-      };
-      list.appendChild(d);
-    });
+  const list=document.getElementById("savedList"); list.innerHTML="";
+  Object.keys(localStorage).filter(k=>k.startsWith("diagram-")).forEach(k=>{
+    const div=document.createElement("div"); div.className="saved-item";
+    div.innerHTML=`${k.replace("diagram-","")}<button>x</button>`;
+    div.onclick=()=>loadDiagram(k);
+    div.querySelector("button").onclick=e=>{ e.stopPropagation(); localStorage.removeItem(k); refreshSaved(); };
+    list.appendChild(div);
+  });
 }
-
 function saveDiagram(){
   const name=prompt("Diagram name?");
   if(!name) return;
   localStorage.setItem("diagram-"+name,JSON.stringify({nodes,links}));
   refreshSaved();
 }
-
 function loadDiagram(k){
   const d=JSON.parse(localStorage.getItem(k));
   nodes.length=0; links.length=0;
   d.nodes.forEach(n=>nodes.push(n));
-  d.links.forEach(l=>{
-    links.push({
-      ...l,
-      source:nodes.find(n=>n.id===l.source.id),
-      target:nodes.find(n=>n.id===l.target.id)
-    });
-  });
+  d.links.forEach(l=>links.push({...l, source:nodes.find(n=>n.id===l.source.id), target:nodes.find(n=>n.id===l.target.id)}));
   render();
 }
-
 document.getElementById("saveDiagram").onclick=saveDiagram;
 refreshSaved();
 
 /* ===== EXPORT PDF ===== */
 document.getElementById("exportPDF").onclick=()=>{
-  const w=window.open("");
-  w.document.write("<style>body{margin:0}</style>");
-  w.document.write(svg.node().outerHTML);
-  w.print();
+  const w=window.open(""); w.document.write("<style>body{margin:0}</style>");
+  w.document.write(svg.node().outerHTML); w.print();
 };
 </script>
-
 </body>
 </html>
