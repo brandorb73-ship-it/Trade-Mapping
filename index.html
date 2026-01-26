@@ -8,28 +8,28 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
 <style>
-body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; background:#0b1220; color:#fff; }
+body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; background:#fff; color:#000; }
 #loginScreen, #app { width:100%; height:100%; display:flex; justify-content:center; align-items:center; }
 #loginScreen { flex-direction:column; }
-#loginScreen input { padding:6px 10px; margin:5px 0; border-radius:6px; border:none; font-size:14px; }
+#loginScreen input { padding:6px 10px; margin:5px 0; border-radius:6px; border:1px solid #ccc; font-size:14px; color:#000; background:#fff; }
 #app { display:none; flex-direction:column; height:100vh; }
-#header { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#0b1220; border-bottom:1px solid #1e3a5f; }
-#header input { background:transparent; color:#fff; border:none; font-size:16px; font-weight:bold; }
+#header { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f0f0f0; border-bottom:1px solid #ccc; }
+#header input { background:transparent; color:#000; border:none; font-size:16px; font-weight:bold; }
 #header img { max-height:36px; }
-#toolbar { display:flex; gap:6px; padding:8px; background:#0b1220; border-bottom:1px solid #1e3a5f; flex-wrap:wrap; }
-#toolbar button, #toolbar select, #toolbar input[type=color] { background:#111c2f; color:#e5e7eb; border:1px solid #1e40af; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
+#toolbar { display:flex; gap:6px; padding:8px; background:#f0f0f0; border-bottom:1px solid #ccc; flex-wrap:wrap; }
+#toolbar button, #toolbar select, #toolbar input[type=color] { background:#e0e0e0; color:#000; border:1px solid #999; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
 #main { display:flex; flex:1; position:relative; }
-#sidebar { width:220px; background:#0b1220; border-right:1px solid #1e3a5f; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:10; overflow-y:auto; }
-#sidebar h3 { font-size:12px; color:#93c5fd; margin-bottom:6px; }
-.saved-item { background:#111c2f; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
-.saved-item button { background:#1e40af; border:none; color:white; border-radius:4px; cursor:pointer; }
-#canvas { flex:1; background:#0b1220; width:100%; height:100%; }
-.node-label { fill:#fff; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
-.textbox { background:transparent; color:#fff; padding:2px; border:none; font-size:12px; }
-.textbox textarea { background:transparent; color:#fff; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
-.tab-btn { background:#111c2f; color:#93c5fd; border:none; padding:4px 8px; margin-right:4px; cursor:pointer; border-radius:4px; font-size:12px; }
-.tab-btn.active { background:#1e40af; color:#fff; }
-.selected { stroke:#3b82f6; stroke-width:2; }
+#sidebar { width:220px; background:#f8f8f8; border-right:1px solid #ccc; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:10; overflow-y:auto; }
+#sidebar h3 { font-size:12px; color:#0073e6; margin-bottom:6px; }
+.saved-item { background:#e8e8e8; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
+.saved-item button { background:#0073e6; border:none; color:white; border-radius:4px; cursor:pointer; }
+#canvas { flex:1; width:100%; height:100%; cursor:default; }
+.node-label { fill:#000; font-size:11px; text-anchor:middle; cursor:text; pointer-events:all; }
+.textbox { background:transparent; color:#000; padding:2px; border:none; font-size:12px; }
+.textbox textarea { background:transparent; color:#000; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
+.tab-btn { background:#e0e0e0; color:#0073e6; border:none; padding:4px 8px; margin-right:4px; cursor:pointer; border-radius:4px; font-size:12px; }
+.tab-btn.active { background:#0073e6; color:#fff; }
+.selected { stroke:#0073e6; stroke-width:2; }
 </style>
 </head>
 
@@ -66,7 +66,7 @@ body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; bac
       <option value="transit">Transit</option>
       <option value="payment">Payment</option>
     </select>
-    <input type="color" id="arrowColor" value="#3b82f6" />
+    <input type="color" id="arrowColor" value="#0073e6" />
     <button id="addNode">Add Node</button>
     <button id="drawArrow">Draw Arrow</button>
     <button id="addText">Add Text</button>
@@ -124,8 +124,6 @@ const ICONS={
 "Earth / Country":"icons/earth.png","Warning":"icons/warning.png",
 "Danger":"icons/danger.png"};
 const DEFAULT_ICON="icons/default.png";
-
-// Populate node type dropdown
 const nodeTypeSelect=document.getElementById("nodeType");
 Object.keys(ICONS).forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; nodeTypeSelect.appendChild(o); });
 
@@ -137,7 +135,7 @@ svg.append("defs").append("marker")
   .attr("markerWidth",6)
   .attr("markerHeight",6)
   .attr("orient","auto")
-  .append("path").attr("d","M0,-5L10,0L0,5").attr("fill","#3b82f6");
+  .append("path").attr("d","M0,-5L10,0L0,5").attr("fill","#0073e6");
 
 const linkLayer=svg.append("g"), nodeLayer=svg.append("g"), textLayer=svg.append("g");
 
@@ -156,8 +154,7 @@ function render(){
     .attr("stroke-dasharray",d=>d.type==="alias"?"4,2":null)
     .attr("marker-end","url(#arrow)")
     .classed("selected",d=>selectedElement===d)
-    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; render(); })
-    .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); links.splice(links.indexOf(d),1); if(selectedElement===d) selectedElement=null; render(); });
+    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; render(); });
 
   // NODES
   const node=nodeLayer.selectAll("g").data(nodes,d=>d.id);
@@ -167,13 +164,7 @@ function render(){
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; if(arrowMode){ if(!arrowSource) arrowSource=d; else{ saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
 
   enter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  enter.append("text")
-    .attr("class","node-label")
-    .attr("y",30)
-    .attr("text-anchor","middle")
-    .attr("contenteditable","true")
-    .text(d=>d.label||"")
-    .on("input",(e,d)=>{ d.label=e.target.textContent; });
+  enter.append("text").attr("class","node-label").attr("y",30).attr("text-anchor","middle").attr("contenteditable","true").text(d=>d.label||"").on("input",(e,d)=>{ d.label=e.target.textContent; });
 
   node.merge(enter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
@@ -185,29 +176,18 @@ function render(){
     .call(d3.drag().on("drag",(e,d)=>{ d3.select(e.sourceEvent.target.parentNode).attr("x",e.x).attr("y",e.y); d.x=e.x; d.y=e.y; }))
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
 
-  txEnter.append("xhtml:div").attr("class","textbox")
-    .append("textarea").on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; }).text(d=>d.text||"");
+  txEnter.append("xhtml:div").attr("class","textbox").append("textarea").on("input",function(){ this.style.width=(this.value.length+1)+"ch"; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; }).text(d=>d.text||"");
 
   tx.merge(txEnter); tx.exit().remove();
 }
 
 // Update arrows connected to a node
-function updateLinks(node){
-  links.forEach(l=>{ if(l.source===node || l.target===node){ } });
-}
+function updateLinks(node){ links.forEach(l=>{}); }
 
 // ===== BUTTONS =====
 document.getElementById("addNode").onclick=()=>{ saveHistory(); nodes.push({id:crypto.randomUUID(),type:nodeTypeSelect.value,x:200+Math.random()*300,y:200+Math.random()*200,label:""}); render(); };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
-document.getElementById("addText").onclick=()=>{
-  svg.on("click.text",(e)=>{
-    saveHistory();
-    const [x,y]=d3.pointer(e);
-    texts.push({id:crypto.randomUUID(),x,y,text:""});
-    render();
-    svg.on("click.text",null);
-  });
-};
+document.getElementById("addText").onclick=()=>{ svg.on("click.text",(e)=>{ saveHistory(); const [x,y]=d3.pointer(e); texts.push({id:crypto.randomUUID(),x,y,text:""}); render(); svg.on("click.text",null); }); };
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; texts=h.texts; render(); } };
 document.getElementById("newReportBtn").onclick=()=>{
   const name=prompt("New report name"); if(!name) return;
@@ -224,19 +204,14 @@ document.getElementById("exportPDF").onclick=async()=>{
   const svgNode=document.getElementById("canvas");
   const wrapper=document.createElement("div"); wrapper.appendChild(header.cloneNode(true)); wrapper.appendChild(svgNode.cloneNode(true));
   document.body.appendChild(wrapper);
-  const canvas=await html2canvas(wrapper,{backgroundColor:"#0b1220"});
+  const canvas=await html2canvas(wrapper,{backgroundColor:"#fff"});
   const imgData=canvas.toDataURL("image/png");
   const pdf=new jspdf.jsPDF({orientation:"landscape",unit:"px",format:[canvas.width,canvas.height]});
   pdf.addImage(imgData,"PNG",0,0,canvas.width,canvas.height);
   pdf.save((document.getElementById("reportTitle").value||"report")+".pdf");
   document.body.removeChild(wrapper);
 };
-document.getElementById("logoInput").onchange=(e)=>{
-  const file=e.target.files[0]; if(!file) return;
-  const reader=new FileReader();
-  reader.onload=function(ev){ document.getElementById("logoPreview").src=ev.target.result; };
-  reader.readAsDataURL(file);
-};
+document.getElementById("logoInput").onchange=(e)=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=function(ev){ document.getElementById("logoPreview").src=ev.target.result; }; reader.readAsDataURL(file); };
 
 // ===== SIDEBAR TAB =====
 document.getElementById("diagramTab").onclick=()=>{ document.getElementById("sidebar").style.display="none"; document.getElementById("diagramTab").classList.add("active"); document.getElementById("savedTab").classList.remove("active"); };
