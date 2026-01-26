@@ -18,15 +18,17 @@ body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; }
 #header img { max-height:36px; }
 #toolbar { display:flex; gap:6px; padding:8px; background:#0b1220; border-bottom:1px solid #1e3a5f; }
 #toolbar button, #toolbar select, #toolbar input[type=color] { background:#111c2f; color:#e5e7eb; border:1px solid #1e40af; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:12px; }
-#main { display:flex; flex:1; }
-#sidebar { width:260px; background:#0b1220; border-right:1px solid #1e3a5f; padding:10px; overflow-y:auto; }
+#main { display:flex; flex:1; position:relative; }
+#sidebar { width:200px; background:#0b1220; border-right:1px solid #1e3a5f; padding:6px; display:none; flex-direction:column; position:absolute; top:0; bottom:0; left:0; z-index:10; overflow-y:auto; }
 #sidebar h3 { font-size:12px; color:#93c5fd; margin-bottom:6px; }
 .saved-item { background:#111c2f; padding:6px; border-radius:6px; margin-bottom:6px; font-size:12px; display:flex; justify-content:space-between; cursor:pointer; }
 .saved-item button { background:#1e40af; border:none; color:white; border-radius:4px; cursor:pointer; }
-#canvas { flex:1; background:#0b1220; }
-.node-label { fill:#e5e7eb; font-size:11px; text-anchor:middle; pointer-events:none; }
+#canvas { flex:1; background:#0b1220; width:100%; height:100%; }
+.node-label { fill:#fff; font-size:11px; text-anchor:middle; cursor:text; }
 .textbox { background:transparent; color:#fff; padding:2px; border:none; font-size:12px; }
 .textbox textarea { background:transparent; color:#fff; border:none; resize:none; outline:none; font-size:12px; width:auto; min-width:40px; }
+.tab-btn { background:#111c2f; color:#93c5fd; border:none; padding:4px 8px; margin-right:4px; cursor:pointer; border-radius:4px; font-size:12px; }
+.tab-btn.active { background:#1e40af; color:#fff; }
 </style>
 </head>
 
@@ -45,12 +47,16 @@ body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; }
   <!-- Header -->
   <div id="header">
     <input type="text" id="reportTitle" value="New Report"/>
-    <input type="file" id="logoInput" accept="image/*"/>
-    <img id="logoPreview"/>
+    <div>
+      <input type="file" id="logoInput" accept="image/*"/>
+      <img id="logoPreview"/>
+    </div>
   </div>
 
   <!-- Toolbar -->
   <div id="toolbar">
+    <button class="tab-btn active" id="diagramTab">Diagram</button>
+    <button class="tab-btn" id="savedTab">Saved Reports</button>
     <select id="nodeType"></select>
     <select id="relationType">
       <option value="supplier">Supplier</option>
@@ -80,9 +86,9 @@ body, html { margin:0; padding:0; height:100%; font-family:Inter,sans-serif; }
 
 <script>
 // ===== LOGIN =====
-const DEFAULT_PASS = "brandorb";
-if(!localStorage.getItem("appPass")) localStorage.setItem("appPass", DEFAULT_PASS);
-document.getElementById("loginBtn").onclick = ()=>{
+const DEFAULT_PASS="brandorb";
+if(!localStorage.getItem("appPass")) localStorage.setItem("appPass",DEFAULT_PASS);
+document.getElementById("loginBtn").onclick=()=>{
   const val=document.getElementById("passwordInput").value;
   if(val===localStorage.getItem("appPass")){ document.getElementById("loginScreen").style.display="none"; document.getElementById("app").style.display="flex"; }
   else alert("Incorrect password");
@@ -98,37 +104,24 @@ const grid=20;
 let nodes=[],links=[],texts=[];
 let historyStack=[];
 let arrowMode=false,arrowSource=null;
+let selectedNode=null;
 
 // ===== ICONS MAPPING =====
 const ICONS={
-"Air Freight":"icons/air-freight.png",
-"Aircraft Carrier":"icons/aircraft-carrier.png",
-"Company":"icons/building.png",
-"Office Building":"icons/office-building.png",
-"Person (Male)":"icons/business-man.png",
-"Person (Female)":"icons/girl.png",
-"Warehouse":"icons/warehouse.png",
-"Factory":"icons/factory.png",
-"Cargo Vessel":"icons/cargo-vessel.png",
-"Delivery Truck":"icons/delivery-truck.png",
-"Exporter":"icons/export.png",
-"Product":"icons/products.png",
-"Online Listing":"icons/online-shopping.png",
-"Email":"icons/email.png",
-"Phone":"icons/smartphone.png",
-"Website":"icons/laptop.png",
-"Facebook":"icons/facebook.png",
-"Instagram":"icons/instagram.png",
-"LinkedIn":"icons/linkedin.png",
-"TikTok":"icons/tiktok.png",
-"Twitter":"icons/twitter.png",
-"YouTube":"icons/youtube.png",
-"Location Pin":"icons/location-pin.png",
-"Address":"icons/pin.png",
-"Earth / Country":"icons/earth.png",
-"Warning":"icons/warning.png",
-"Danger":"icons/danger.png"
-};
+"Air Freight":"icons/air-freight.png","Aircraft Carrier":"icons/aircraft-carrier.png",
+"Company":"icons/building.png","Office Building":"icons/office-building.png",
+"Person (Male)":"icons/business-man.png","Person (Female)":"icons/girl.png",
+"Warehouse":"icons/warehouse.png","Factory":"icons/factory.png",
+"Cargo Vessel":"icons/cargo-vessel.png","Delivery Truck":"icons/delivery-truck.png",
+"Exporter":"icons/export.png","Product":"icons/products.png",
+"Online Listing":"icons/online-shopping.png","Email":"icons/email.png",
+"Phone":"icons/smartphone.png","Website":"icons/laptop.png",
+"Facebook":"icons/facebook.png","Instagram":"icons/instagram.png",
+"LinkedIn":"icons/linkedin.png","TikTok":"icons/tiktok.png",
+"Twitter":"icons/twitter.png","YouTube":"icons/youtube.png",
+"Location Pin":"icons/location-pin.png","Address":"icons/pin.png",
+"Earth / Country":"icons/earth.png","Warning":"icons/warning.png",
+"Danger":"icons/danger.png"};
 const DEFAULT_ICON="icons/default.png";
 
 // Populate node type dropdown
@@ -167,14 +160,12 @@ function render(){
   const node=nodeLayer.selectAll("g").data(nodes,d=>d.id);
   const enter=node.enter().append("g")
     .call(d3.drag().on("drag",(e,d)=>{d.x=e.x; d.y=e.y; render();}).on("end",(e,d)=>{d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render();}))
-    .on("click",(e,d)=>{
-      if(arrowMode){ if(!arrowSource) arrowSource=d; else{ saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } }
-      else { const lbl=prompt("Node label",d.label||""); if(lbl!==null){ saveHistory(); d.label=lbl; render(); } }
-    })
+    .on("click",(e,d)=>{ selectedNode=d; if(arrowMode){ if(!arrowSource) arrowSource=d; else{ saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } })
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); nodes.splice(nodes.indexOf(d),1); for(let i=links.length-1;i>=0;i--){if(links[i].source===d||links[i].target===d) links.splice(i,1);} render(); });
 
   enter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  enter.append("text").attr("class","node-label").attr("y",30).text(d=>d.label||"");
+  enter.append("text").attr("class","node-label").attr("y",30).attr("contenteditable","true").text(d=>d.label||"")
+    .on("input",(e,d)=>{ d.label=e.target.textContent; });
   node.merge(enter).attr("transform",d=>`translate(${d.x},${d.y})`);
   node.exit().remove();
 
@@ -182,7 +173,7 @@ function render(){
   const tx=textLayer.selectAll("foreignObject").data(texts,d=>d.id);
   const txEnter=tx.enter().append("foreignObject")
     .attr("x",d=>d.x).attr("y",d=>d.y).attr("width",60).attr("height",30)
-    .call(d3.drag().on("drag",(e,d)=>{ d3.select(d3.event.sourceEvent.target.parentNode).attr("x",e.x).attr("y",e.y); d.x=e.x; d.y=e.y; }))
+    .call(d3.drag().on("drag",(e,d)=>{ d3.select(e.sourceEvent.target.parentNode).attr("x",e.x).attr("y",e.y); d.x=e.x; d.y=e.y; }))
     .on("contextmenu",(e,d)=>{ e.preventDefault(); saveHistory(); texts.splice(texts.indexOf(d),1); render(); });
 
   const div=txEnter.append("xhtml:div").attr("class","textbox");
@@ -198,8 +189,7 @@ document.getElementById("addText").onclick=()=>{
   svg.on("click.text",(e)=>{
     saveHistory();
     const [x,y]=d3.pointer(e);
-    const id=crypto.randomUUID();
-    texts.push({id,x,y,text:""});
+    texts.push({id:crypto.randomUUID(),x,y,text:""});
     render();
     svg.on("click.text",null);
   });
@@ -234,6 +224,10 @@ document.getElementById("logoInput").onchange=(e)=>{
   reader.readAsDataURL(file);
 };
 
+// ===== SIDEBAR TAB =====
+document.getElementById("diagramTab").onclick=()=>{ document.getElementById("sidebar").style.display="none"; document.getElementById("diagramTab").classList.add("active"); document.getElementById("savedTab").classList.remove("active"); };
+document.getElementById("savedTab").onclick=()=>{ document.getElementById("sidebar").style.display="flex"; document.getElementById("savedTab").classList.add("active"); document.getElementById("diagramTab").classList.remove("active"); };
+
 // ===== SAVED DIAGRAMS =====
 function refreshSaved(){
   const list=document.getElementById("savedList"); list.innerHTML="";
@@ -252,6 +246,11 @@ function refreshSaved(){
   });
 }
 refreshSaved();
+
+// ===== DELETE NODE WITH KEYBOARD =====
+document.addEventListener("keydown",(e)=>{
+  if(e.key==="Delete" && selectedNode){ saveHistory(); nodes.splice(nodes.indexOf(selectedNode),1); for(let i=links.length-1;i>=0;i--){if(links[i].source===selectedNode||links[i].target===selectedNode) links.splice(i,1);} selectedNode=null; render(); }
+});
 </script>
 
 </body>
