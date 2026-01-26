@@ -28,7 +28,7 @@ html,body{margin:0;padding:0;height:100%;font-family:Inter,sans-serif;background
 .saved-item{background:#e8e8e8;padding:6px;border-radius:6px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;cursor:pointer;}
 .saved-item button{background:#0073e6;border:none;color:white;border-radius:4px;cursor:pointer;}
 
-.node-label{fill:#000;font-size:11px;text-anchor:middle;cursor:text;pointer-events:all;}
+.node-label{fill:#000;font-size:12px;text-anchor:middle;cursor:text;pointer-events:all;}
 .textbox{background:transparent;color:#000;padding:0;border:none;font-size:12px;}
 .textbox textarea{background:transparent;color:#000;border:none;resize:none;outline:none;font-size:12px;width:auto;min-width:40px;}
 .selected{stroke:#0073e6;stroke-width:2;}
@@ -164,11 +164,12 @@ function render(){
       if(arrowMode){ if(!arrowSource) arrowSource=d; else { saveHistory(); links.push({source:arrowSource,target:d,type:document.getElementById("relationType").value,color:document.getElementById("arrowColor").value}); arrowMode=false; arrowSource=null; render(); } } });
 
   nodeEnter.append("image").attr("href",d=>ICONS[d.type]||DEFAULT_ICON).attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
-  nodeEnter.append("text")
-    .attr("class","node-label")
-    .attr("y",30)
-    .attr("text-anchor","middle")
+  nodeEnter.append("foreignObject").attr("x",-40).attr("y",30).attr("width",80).attr("height",20)
+    .append("xhtml:div")
     .attr("contenteditable","true")
+    .style("text-align","center")
+    .style("color","#000")
+    .style("font-size","12px")
     .text(d=>d.label||"Node")
     .on("input",(e,d)=>{ d.label=e.target.textContent; });
 
@@ -209,9 +210,8 @@ document.getElementById("saveDiagram").onclick=()=>{
   refreshSaved();
 };
 document.getElementById("exportPDF").onclick=async()=>{
-  const header=document.getElementById("header");
-  const svgNode=document.getElementById("canvas");
-  const wrapper=document.createElement("div"); wrapper.appendChild(header.cloneNode(true)); wrapper.appendChild(svgNode.cloneNode(true));
+  const wrapper=document.createElement("div");
+  wrapper.style.background="#fff"; wrapper.style.width="1200px"; wrapper.style.height="800px"; wrapper.appendChild(document.getElementById("canvas").cloneNode(true));
   document.body.appendChild(wrapper);
   const canvas=await html2canvas(wrapper,{backgroundColor:"#fff"});
   const imgData=canvas.toDataURL("image/png");
