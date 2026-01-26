@@ -159,7 +159,6 @@ function render(){
         d.x=e.x; d.y=e.y; 
         if(d.texts) d.texts.forEach(t=>{ t.x += e.dx; t.y += e.dy; });
         render(); 
-  });
       })
       .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); }))
     .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d;
