@@ -141,80 +141,26 @@ function saveHistory(){
 }
 
 // ===== RENDER =====
-// ===== RENDER LINKS WITH ATTACHED TEXT =====
-function renderLinks() {
-  const linkG = linkLayer.selectAll("g").data(links, d => d.id)
-    .join(
-      enter => {
-        const g = enter.append("g").attr("class", "link-group");
-
-        // arrow line
-        g.append("line")
-          .attr("stroke-width", 1.6)
-          .attr("marker-end", "url(#arrow)")
-          .on("click", (e, d) => { e.stopPropagation(); selectedElement = d; render(); });
-
-        // attached editable text
-        g.append("foreignObject")
-          .attr("class", "link-text")
-          .attr("width", 150)
-          .attr("height", 30)
-          .append("xhtml:textarea")
-          .style("background", "transparent")
-          .style("border", "none")
-          .style("resize", "none")
-          .style("outline", "none")
-          .style("font-size", "12px")
-          .style("text-align", "center")
-          .text(d => d.text?.text || "")
-          .call(d3.drag()
-            .on("drag", (e, d) => {
-              d.text.xOffset = (d.text.xOffset || 0) + e.dx;
-              d.text.yOffset = (d.text.yOffset || 0) + e.dy;
-              render();
-            })
-          )
-          .on("input", function(e, d) {
-            d.text.text = this.value;
-          });
-
-        return g;
-      },
-      update => update
-    );
-
-  // position line and attached text
-  linkG.each(function(d){
-    const g = d3.select(this);
-    g.select("line")
-      .attr("x1", d.source.x)
-      .attr("y1", d.source.y)
-      .attr("x2", d.target.x)
-      .attr("y2", d.target.y)
-      .attr("stroke", d.color || "#0073e6");
-
-    if(d.text){
-      const midX = (d.source.x + d.target.x)/2;
-      const midY = (d.source.y + d.target.y)/2;
-      g.select(".link-text")
-        .attr("x", midX + (d.text.xOffset || 0))
-        .attr("y", midY + (d.text.yOffset || 0));
-    }
-  });
-}
+function render() {
+  // --- LINKS ---
+  renderLinks(); // call the new renderLinks function
 
   // --- NODES ---
-  const node = nodeLayer.selectAll("g.node").data(nodes,d=>d.id);
-  const nodeEnter = node.enter().append("g").classed("node",true)
-    .attr("cursor","pointer")
-    .call(d3.drag()
-      .on("drag",(e,d)=>{ d.x=e.x; d.y=e.y; render(); })
-      .on("end",(e,d)=>{ d.x=Math.round(d.x/grid)*grid; d.y=Math.round(d.y/grid)*grid; render(); })
+  const node = nodeLayer.selectAll("g.node").data(nodes, d => d.id);
+
+  const nodeEnter = node.enter().append("g")
+    .classed("node", true)
+    .attr("cursor", "pointer")
+    .call(
+      d3.drag()
+        .on("drag", (e,d) => { d.x = e.x; d.y = e.y; render(); })
+        .on("end", (e,d) => { d.x = Math.round(d.x/grid)*grid; d.y = Math.round(d.y/grid)*grid; render(); })
     )
-    .on("click",(e,d)=>{
-      e.stopPropagation(); selectedElement=d;
+    .on("click", (e,d) => {
+      e.stopPropagation();
+      selectedElement = d;
       if(arrowMode){
-        if(!arrowSource) arrowSource=d;
+        if(!arrowSource) arrowSource = d;
         else {
           saveHistory();
           links.push({
@@ -223,25 +169,38 @@ function renderLinks() {
             type: document.getElementById("relationType").value,
             color: document.getElementById("arrowColor").value
           });
-          arrowMode=false; arrowSource=null; render();
+          arrowMode = false;
+          arrowSource = null;
+          render();
         }
       }
     });
 
+  // append node image
   nodeEnter.append("image")
-    .attr("href",d=>ICONS[d.type]||DEFAULT_ICON)
-    .attr("width",36).attr("height",36).attr("x",-18).attr("y",-18);
+    .attr("href", d => ICONS[d.type] || DEFAULT_ICON)
+    .attr("width", 36).attr("height", 36)
+    .attr("x", -18).attr("y", -18);
 
+  // append node label
   nodeEnter.append("foreignObject")
-    .attr("x",-50).attr("y",30).attr("width",100).attr("height",30)
+    .attr("x", -50).attr("y", 30).attr("width", 100).attr("height", 30)
     .append("xhtml:textarea")
-    .style("background","transparent").style("border","none").style("resize","none").style("outline","none")
-    .style("color","#000").style("font-size","12px").style("text-align","center")
-    .text(d=>d.label||"Node")
-    .on("input",function(e,d){ d.label=this.value; this.style.height="auto"; this.style.height=this.scrollHeight+"px"; });
+    .style("background", "transparent")
+    .style("border", "none")
+    .style("resize", "none")
+    .style("outline", "none")
+    .style("font-size", "12px")
+    .style("text-align", "center")
+    .text(d => d.label || "Node")
+    .on("input", function(e,d){ d.label = this.value; });
 
-  node.merge(nodeEnter).attr("transform",d=>`translate(${d.x},${d.y})`);
+  // merge & set transform
+  node.merge(nodeEnter)
+      .attr("transform", d => `translate(${d.x},${d.y})`);
+
   node.exit().remove();
+}
 
   // --- ARROW TEXTS ---
 // --- FREE TEXT NEAR ARROWS ---
