@@ -141,19 +141,67 @@ function saveHistory(){
 }
 
 // ===== RENDER =====
-function render(){
-  // --- LINKS ---
-  const link = linkLayer.selectAll("line").data(links);
-  link.enter().append("line")
-    .attr("stroke-width",1.6)
-    .attr("marker-end","url(#arrow)")
-    .merge(link)
-    .attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
-    .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y)
-    .attr("stroke",d=>d.color)
-    .classed("selected",d=>selectedElement===d)
-    .on("click",(e,d)=>{ e.stopPropagation(); selectedElement=d; render(); });
-  link.exit().remove();
+// ===== RENDER LINKS WITH ATTACHED TEXT =====
+function renderLinks() {
+  const linkG = linkLayer.selectAll("g").data(links, d => d.id)
+    .join(
+      enter => {
+        const g = enter.append("g").attr("class", "link-group");
+
+        // arrow line
+        g.append("line")
+          .attr("stroke-width", 1.6)
+          .attr("marker-end", "url(#arrow)")
+          .on("click", (e, d) => { e.stopPropagation(); selectedElement = d; render(); });
+
+        // attached editable text
+        g.append("foreignObject")
+          .attr("class", "link-text")
+          .attr("width", 150)
+          .attr("height", 30)
+          .append("xhtml:textarea")
+          .style("background", "transparent")
+          .style("border", "none")
+          .style("resize", "none")
+          .style("outline", "none")
+          .style("font-size", "12px")
+          .style("text-align", "center")
+          .text(d => d.text?.text || "")
+          .call(d3.drag()
+            .on("drag", (e, d) => {
+              d.text.xOffset = (d.text.xOffset || 0) + e.dx;
+              d.text.yOffset = (d.text.yOffset || 0) + e.dy;
+              render();
+            })
+          )
+          .on("input", function(e, d) {
+            d.text.text = this.value;
+          });
+
+        return g;
+      },
+      update => update
+    );
+
+  // position line and attached text
+  linkG.each(function(d){
+    const g = d3.select(this);
+    g.select("line")
+      .attr("x1", d.source.x)
+      .attr("y1", d.source.y)
+      .attr("x2", d.target.x)
+      .attr("y2", d.target.y)
+      .attr("stroke", d.color || "#0073e6");
+
+    if(d.text){
+      const midX = (d.source.x + d.target.x)/2;
+      const midY = (d.source.y + d.target.y)/2;
+      g.select(".link-text")
+        .attr("x", midX + (d.text.xOffset || 0))
+        .attr("y", midY + (d.text.yOffset || 0));
+    }
+  });
+}
 
   // --- NODES ---
   const node = nodeLayer.selectAll("g.node").data(nodes,d=>d.id);
@@ -245,20 +293,19 @@ document.getElementById("addNode").onclick=()=>{
   render(); 
 };
 document.getElementById("drawArrow").onclick=()=>{ arrowMode=true; arrowSource=null; };
+// ===== ADD TEXT TO ARROW =====
 document.getElementById("addText").onclick = () => {
-  // Temporary listener for SVG click
-  svg.on("click.text", (e) => {
-    saveHistory();
-    const [x, y] = d3.pointer(e);
-    arrowTexts.push({
-      id: crypto.randomUUID(),
-      x,
-      y,
-      text: ""
-    });
-    render();
-    svg.on("click.text", null); // remove listener
-  });
+  if (!selectedElement || !links.includes(selectedElement)) {
+    alert("Select an arrow to attach text to it first");
+    return;
+  }
+
+  saveHistory();
+
+  // initialize text object if not present
+  if (!selectedElement.text) selectedElement.text = { xOffset: 0, yOffset: -10, text: "" };
+
+  render();
 };
 
 document.getElementById("undoBtn").onclick=()=>{ if(historyStack.length>0){ const h=JSON.parse(historyStack.pop()); nodes=h.nodes; links=h.links; arrowTexts=h.arrowTexts; render(); } };
