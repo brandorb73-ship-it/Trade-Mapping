@@ -142,8 +142,17 @@ function saveHistory(){
 
 // ===== RENDER =====
 function render() {
-  // --- LINKS ---
-  renderLinks(); // call the new renderLinks function
+ // --- LINKS ---
+const link = linkLayer.selectAll("line").data(links, d => d.id);
+link.join("line")
+  .attr("x1", d => d.source.x)
+  .attr("y1", d => d.source.y)
+  .attr("x2", d => d.target.x)
+  .attr("y2", d => d.target.y)
+  .attr("stroke", d => d.color || "#0073e6")
+  .attr("stroke-width", 1.6)
+  .attr("marker-end", "url(#arrow)")
+  .on("click", (e,d) => { e.stopPropagation(); selectedElement = d; render(); });
 
   // --- NODES ---
   const node = nodeLayer.selectAll("g.node").data(nodes, d => d.id);
